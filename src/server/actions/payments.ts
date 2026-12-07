@@ -6,6 +6,7 @@ import { requireActionActor } from "@/server/auth/guards";
 import { toActionError, type ActionState } from "@/server/errors";
 import {
   confirmPaymentSettlement,
+  excludeSettlementLine,
   fetchPaymentSettlement,
   manuallyMatchLine,
   markPaymentReviewed,
@@ -34,6 +35,22 @@ export async function matchSettlementLineAction(_prev: ActionState, formData: Fo
     const paymentDbId = String(formData.get("paymentDbId") ?? "");
     revalidatePath(`/payments/${paymentDbId}`);
     return { ok: true, data: undefined, message: "Line matched to the order." };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function excludeSettlementLineAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const { userId } = await requireActionActor("payments.confirm");
+    const lineId = String(formData.get("lineId") ?? "");
+    await excludeSettlementLine({
+      lineId,
+      actorId: userId,
+      note: String(formData.get("note") ?? "") || undefined,
+    });
+    revalidatePath(`/payments/${String(formData.get("paymentDbId") ?? "")}`);
+    return { ok: true, data: undefined, message: "Line excluded from this settlement." };
   } catch (error) {
     return toActionError(error);
   }

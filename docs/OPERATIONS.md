@@ -119,8 +119,12 @@ Settlements live in **Payments**, not in Orders.
 
 1. Get the payment id from the Steadfast merchant panel (e.g. `SFC-88213`).
 2. **Payments → Fetch payment**. The raw response is snapshotted and hashed, then parsed into one line per invoice.
-3. Review. Matched lines link to their orders automatically. Any **unmatched** line must be matched manually (choose
-   the order) before you can confirm — confirmation is blocked otherwise.
+3. Review. Matched lines link to their orders automatically. A line that needs a decision is either **matched** by
+   hand (choose the order, which is audited) or **excluded** so it settles no order — a courier fee line, a duplicate
+   payment, or a payment for an order that never reached the shop. Confirmation is blocked while any line is still
+   unmatched.
+   Lines that conflict are never confirmed by accident: a negative net payable, or an order that was already settled
+   inside a *different* payment batch, is flagged and skipped unless someone matches it on purpose.
 4. **Confirm settlement**. One transaction writes the allocations and updates each order's newest settlement summary
    (collected, courier charge, return charge, other deductions, net payable).
 5. Refetching the same payment later is safe: a new snapshot is stored, already-allocated lines are not allocated
@@ -153,6 +157,7 @@ Reports are operational only — there is no profit & loss, ledger, balance shee
 | Booking fails with a provider message | Provider validation (address, phone, duplicate invoice) | Fix the order data and retry; attempts are stored on the order |
 | Order stuck in Ready to dispatch | Dispatch not confirmed | Confirm dispatch after physical handover |
 | Return not increasing stock | Not yet physically received or inspected | Receive, then inspect the lines |
-| Cannot confirm a settlement | Unmatched lines | Match each line to an order |
+| Cannot confirm a settlement | Unmatched lines | Match each line to an order, or exclude lines that settle nothing |
+| Line flagged "already settled in payment …" | The courier repeated an order in a second batch | Check the courier statement, then match it manually only if the order really was paid twice |
 | Tracking not updating | Cron not configured, or provider cache | Press Refresh; check `/api/cron/tracking-sync` and its secret |
 | Login fails repeatedly | Account locked after failed attempts, or inactive user | Wait for the lock to expire or reset the password from Users |

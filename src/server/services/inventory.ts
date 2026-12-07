@@ -69,7 +69,8 @@ export async function applyBalanceDelta(
         \`transferInTransit\` = \`transferInTransit\` + ${transferInTransit},
         \`returnInProgress\` = \`returnInProgress\` + ${returnInProgress},
         \`damaged\` = \`damaged\` + ${damaged},
-        \`version\` = \`version\` + 1
+        \`version\` = \`version\` + 1,
+        \`updatedAt\` = NOW(3)
     WHERE \`storeId\` = ${storeId} AND \`variantId\` = ${variantId}
       AND (\`onHand\` + ${onHand}) >= 0
       AND (\`reserved\` + ${reserved}) >= 0

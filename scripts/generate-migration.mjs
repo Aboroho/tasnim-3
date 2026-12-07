@@ -370,10 +370,14 @@ ${sqlStatements.join("\n\n")}
 `;
 
 const stamp = process.env.MIGRATION_STAMP ?? new Date().toISOString().slice(0, 10).replace(/-/g, "");
-const directory = join(MIGRATIONS_DIR, `${stamp}000000_init`);
+const existingInitial =
+  existsSync(MIGRATIONS_DIR) ? readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith("_init")) : [];
+// Reuse the committed initial migration so regenerating edits it in place
+// instead of stacking a second `_init` folder next to the first one.
+const directory = join(MIGRATIONS_DIR, existingInitial[0] ?? `${stamp}000000_init`);
 
 if (process.argv.includes("--check")) {
-  const existing = existsSync(MIGRATIONS_DIR) ? readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith("_init")) : [];
+  const existing = existingInitial;
   if (existing.length === 0) {
     console.error("No initial migration found. Run: node scripts/generate-migration.mjs");
     process.exit(1);

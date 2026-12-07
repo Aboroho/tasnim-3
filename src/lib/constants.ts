@@ -59,6 +59,7 @@ export const SETTLEMENT_MATCH_LABELS: Record<string, string> = {
   UNMATCHED: "Unmatched",
   DUPLICATE: "Duplicate",
   CONFLICT: "Conflict",
+  EXCLUDED: "Excluded",
 };
 
 export const COURIER_STATUS_LABELS: Record<string, string> = {

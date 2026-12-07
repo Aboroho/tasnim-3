@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | TypeScript | `pnpm typecheck` | passes |
 | Lint | `pnpm lint` | passes |
-| Unit/domain tests | `pnpm test` | 8 files, 44 tests pass |
+| Unit/domain tests | `pnpm test` | 9 files, 47 tests pass |
 | Production build | `pnpm build` | passes (all routes dynamic, first-load JS ≈ 103 kB shared) |
 | Prisma schema | `pnpm prisma validate` / `format` / `generate` | passes |
 | Migration structure | `pnpm migration:verify` | passes (65 tables, 86 foreign keys, 151 statements) |
@@ -14,7 +14,9 @@
 The tests cover: decimal money arithmetic and largest-remainder allocation, deterministic SKU/variant generation,
 landed-cost allocation methods, Steadfast settlement normalization, webhook bearer/HMAC verification, XLSX byte
 output and XML escaping, pagination/query helpers, Bangladeshi phone normalization, permission presets and status
-label coverage.
+label coverage, and a static check that every hand-written `INSERT` supplies all `NOT NULL` columns that have no
+database default (this caught a missing `updatedAt` in the stock balance upsert, which would only have failed once a
+real MySQL connection was attached).
 
 ## What was **not** verified here — and why
 

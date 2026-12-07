@@ -115,7 +115,7 @@ docs/                        deployment, verification, architecture, operations
 
 ## Verified in this environment
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test` (44 tests) and `pnpm build` pass.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (47 tests) and `pnpm build` pass.
 - `pnpm migration:verify` checks the committed migration structurally (tables, keys, foreign keys, identifier limits,
   schema parity).
 

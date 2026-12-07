@@ -8,6 +8,7 @@ import { db } from "@/server/db";
 import { ActionForm } from "@/components/forms/action-form";
 import {
   confirmSettlementAction,
+  excludeSettlementLineAction,
   fetchPaymentAction,
   matchSettlementLineAction,
   reviewPaymentAction,
@@ -34,11 +35,18 @@ export default async function PaymentReviewPage({ params }: { params: Promise<{ 
 
   const canConfirm = can(context, "payments.confirm");
   const unmatched = payment.lines.filter((line) => line.matchStatus === "UNMATCHED");
+  // Unmatched and conflicted lines both need a human decision: matched by hand
+  // (audited) or excluded from this batch.
+  const needsDecision = payment.lines.filter(
+    (line) => line.matchStatus === "UNMATCHED" || line.matchStatus === "CONFLICT",
+  );
+  const conflicts = payment.lines.filter((line) => line.matchStatus === "CONFLICT");
+  const excluded = payment.lines.filter((line) => line.matchStatus === "EXCLUDED");
   const matched = payment.lines.filter((line) => line.matchStatus === "MATCHED");
   const allocated = payment.lines.filter((line) => line.allocation).length;
 
   const candidateOrders =
-    unmatched.length > 0
+    needsDecision.length > 0
       ? await db.order.findMany({
           orderBy: { placedAt: "desc" },
           take: 200,
@@ -79,6 +87,14 @@ export default async function PaymentReviewPage({ params }: { params: Promise<{ 
         </p>
       ) : null}
 
+      {conflicts.length > 0 && payment.status !== "CONFIRMED" ? (
+        <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {conflicts.length} line(s) conflict with existing order data. They are skipped when the batch is confirmed
+          unless someone matches them by hand.
+        </p>
+      ) : null}
+
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           <Card>
@@ -86,6 +102,7 @@ export default async function PaymentReviewPage({ params }: { params: Promise<{ 
               <CardTitle>Settlement lines</CardTitle>
               <span className="text-xs text-slate-500">
                 {payment.lines.length} line(s) · {matched.length} matched · {allocated} allocated
+                {excluded.length > 0 ? ` · ${excluded.length} excluded` : ""}
               </span>
             </CardHeader>
             <div className="overflow-x-auto">
@@ -150,22 +167,18 @@ export default async function PaymentReviewPage({ params }: { params: Promise<{ 
             </div>
           </Card>
 
-          {unmatched.length > 0 && canConfirm && payment.status !== "CONFIRMED" ? (
+          {needsDecision.length > 0 && canConfirm && payment.status !== "CONFIRMED" ? (
             <Card>
               <CardHeader>
-                <CardTitle>Match unmatched lines</CardTitle>
+                <CardTitle>Lines that need a decision</CardTitle>
+                <p className="text-[11px] text-slate-500">
+                  Match a line to an order when the courier really paid for it, or exclude it so the batch can be
+                  confirmed without touching any order.
+                </p>
               </CardHeader>
               <CardBody className="space-y-3">
-                {unmatched.map((line) => (
-                  <ActionForm
-                    key={line.id}
-                    action={matchSettlementLineAction}
-                    submitLabel="Match"
-                    submitSize="sm"
-                    className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-[10rem_1fr_auto] sm:items-end"
-                  >
-                    <input type="hidden" name="lineId" value={line.id} />
-                    <input type="hidden" name="paymentDbId" value={payment.id} />
+                {needsDecision.map((line) => (
+                  <div key={line.id} className="space-y-2 rounded-lg border border-slate-200 p-2.5">
                     <div>
                       <p className="field-label">Invoice</p>
                       <p className="font-mono text-xs text-slate-800">{line.invoice}</p>
@@ -173,18 +186,46 @@ export default async function PaymentReviewPage({ params }: { params: Promise<{ 
                         {formatMoney(line.collectedAmount)} collected · {formatMoney(line.netPayable)} net
                       </p>
                     </div>
-                    <label>
-                      <span className="field-label">Order</span>
-                      <select name="orderId" className="input input-sm" required defaultValue="">
-                        <option value="">Select the order this line settles…</option>
-                        {candidateOrders.map((order) => (
-                          <option key={order.id} value={order.id}>
-                            {order.orderNumber} · {order.customerName} · {order.store.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </ActionForm>
+                    <ActionForm
+                      action={matchSettlementLineAction}
+                      submitLabel="Match"
+                      submitSize="sm"
+                      className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
+                    >
+                      <input type="hidden" name="lineId" value={line.id} />
+                      <input type="hidden" name="paymentDbId" value={payment.id} />
+                      <label>
+                        <span className="field-label">Order</span>
+                        <select name="orderId" className="input input-sm" required defaultValue="">
+                          <option value="">Select the order this line settles…</option>
+                          {candidateOrders.map((order) => (
+                            <option key={order.id} value={order.id}>
+                              {order.orderNumber} · {order.customerName} · {order.store.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </ActionForm>
+                    <ActionForm
+                      action={excludeSettlementLineAction}
+                      submitLabel="Exclude line"
+                      submitSize="sm"
+                      submitVariant="outline"
+                      className="flex items-end gap-2"
+                    >
+                      <input type="hidden" name="lineId" value={line.id} />
+                      <input type="hidden" name="paymentDbId" value={payment.id} />
+                      <label className="flex-1">
+                        <span className="field-label">Reason (optional)</span>
+                        <input
+                          type="text"
+                          name="note"
+                          className="input input-sm"
+                          placeholder="Courier fee line, duplicate payment…"
+                        />
+                      </label>
+                    </ActionForm>
+                  </div>
                 ))}
               </CardBody>
             </Card>

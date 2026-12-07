@@ -154,6 +154,11 @@ export async function fetchPaymentSettlement(input: {
       } else if (D(line.netPayable).isNegative()) {
         matchStatus = "CONFLICT";
         matchNote = "Net payable is negative — review with the courier before confirming.";
+      } else if (order.settlementPaymentId && order.settlementPaymentId !== paymentId) {
+        // A second batch must never silently re-settle an order: a human has to
+        // match it by hand, and that override is audited.
+        matchStatus = "CONFLICT";
+        matchNote = `This order was already settled in payment ${order.settlementPaymentId}. Match it manually if the courier really paid twice.`;
       } else {
         const alreadyAllocated = await tx.paymentSettlementAllocation.findUnique({
           where: { orderId_paymentDbId: { orderId: order.id, paymentDbId: payment.id } },
@@ -311,14 +316,47 @@ export async function manuallyMatchLine(input: {
 }) {
   const line = await db.paymentSettlementLine.findUnique({
     where: { id: input.lineId },
-    select: { id: true, paymentDbId: true, invoice: true, matchStatus: true },
+    select: {
+      id: true,
+      paymentDbId: true,
+      invoice: true,
+      matchStatus: true,
+      allocation: { select: { id: true } },
+      payment: { select: { status: true, paymentId: true } },
+    },
   });
   if (!line) throw new NotFoundError("Settlement line");
+  if (line.payment.status === "VOID") throw new ConflictError("A voided payment cannot be edited.");
+  if (line.allocation) {
+    throw new ConflictError("This line is already allocated to an order and cannot be re-matched.");
+  }
   const order = await db.order.findUnique({
     where: { id: input.orderId },
     select: { id: true, orderNumber: true },
   });
   if (!order) throw new NotFoundError("Order");
+
+  const allocatedHere = await db.paymentSettlementAllocation.findUnique({
+    where: { orderId_paymentDbId: { orderId: order.id, paymentDbId: line.paymentDbId } },
+    select: { id: true },
+  });
+  if (allocatedHere) {
+    throw new ConflictError(`${order.orderNumber} is already settled inside payment ${line.payment.paymentId}.`);
+  }
+  const otherLine = await db.paymentSettlementLine.findFirst({
+    where: {
+      paymentDbId: line.paymentDbId,
+      orderId: order.id,
+      matchStatus: "MATCHED",
+      id: { not: line.id },
+    },
+    select: { invoice: true },
+  });
+  if (otherLine) {
+    throw new ConflictError(
+      `Invoice ${otherLine.invoice} in this payment is already matched to ${order.orderNumber}.`,
+    );
+  }
 
   return db.$transaction(async (tx) => {
     await tx.paymentSettlementLine.update({
@@ -335,6 +373,39 @@ export async function manuallyMatchLine(input: {
       entityType: "PaymentSettlementLine",
       entityId: line.id,
       after: { orderId: order.id, invoice: line.invoice },
+    });
+  });
+}
+
+/**
+ * Marks a line that must not settle any internal order (for example a courier
+ * fee line, or a payment for an order that never reached the shop) so the batch
+ * can still be confirmed. Allocated lines are immutable and cannot be excluded.
+ */
+export async function excludeSettlementLine(input: { lineId: string; actorId: string; note?: string }) {
+  const line = await db.paymentSettlementLine.findUnique({
+    where: { id: input.lineId },
+    select: { id: true, paymentDbId: true, invoice: true, allocation: { select: { id: true } } },
+  });
+  if (!line) throw new NotFoundError("Settlement line");
+  if (line.allocation) {
+    throw new ConflictError("This line is already allocated to an order and cannot be excluded.");
+  }
+
+  return db.$transaction(async (tx) => {
+    await tx.paymentSettlementLine.update({
+      where: { id: line.id },
+      data: {
+        matchStatus: "EXCLUDED",
+        matchNote: input.note?.trim() || "Excluded from settlement — no internal order is paid by this line.",
+      },
+    });
+    await writeAudit(tx, {
+      actorId: input.actorId,
+      action: "payment.exclude_line",
+      entityType: "PaymentSettlementLine",
+      entityId: line.id,
+      after: { invoice: line.invoice, note: input.note ?? null },
     });
   });
 }
