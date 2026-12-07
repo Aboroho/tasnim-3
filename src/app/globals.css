@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans Bengali", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Dense but readable business tables */
+.data-table {
+  @apply w-full border-collapse text-sm;
+}
+.data-table thead th {
+  @apply sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+}
+.data-table tbody td {
+  @apply border-b border-slate-100 px-3 py-2 align-middle text-slate-700;
+}
+.data-table tbody tr:hover {
+  @apply bg-slate-50/70;
+}
+
+.field-label {
+  @apply mb-1 block text-xs font-medium text-slate-600;
+}
+
+.input {
+  @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50;
+}
+
+.input-sm {
+  @apply h-8 rounded-md px-2 text-xs;
+}
+
+.card {
+  @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+}
+
+.card-pad {
+  @apply p-4 lg:p-5;
+}
+
+.link {
+  @apply font-medium text-brand-600 hover:text-brand-700 hover:underline;
+}
+
+/* Keep focus visible for keyboard users everywhere */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  @apply outline-none ring-2 ring-brand-500 ring-offset-1;
+}
+
+@media (max-width: 640px) {
+  .data-table th,
+  .data-table td {
+    @apply px-2 py-2;
+  }
+}
