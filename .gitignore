@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next
+.next/
+out/
+next-env.d.ts
+
+# generated prisma client
+src/generated/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# uploads (see docs/DEPLOYMENT.md for external storage configuration)
+uploads/
+
+# tests / tooling
+coverage/
+.vitest/
+*.tsbuildinfo
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
