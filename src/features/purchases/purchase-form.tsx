@@ -19,7 +19,12 @@ type Cost = {
   includeInValuation: boolean;
 };
 
-const newLine = (): Line => ({ key: Math.random().toString(36).slice(2), variantId: "", orderedQty: "1", unitCost: "" });
+const newLine = (): Line => ({
+  key: Math.random().toString(36).slice(2),
+  variantId: "",
+  orderedQty: "1",
+  unitCost: "",
+});
 const newCost = (): Cost => ({
   key: Math.random().toString(36).slice(2),
   label: "",
@@ -71,7 +76,8 @@ export function PurchaseForm({
 
   const totals = useMemo(() => {
     const subtotal = lines.reduce(
-      (sum, line) => sum + (parseAmountToPaisa(line.unitCost) ?? 0) * (Number(line.orderedQty) || 0),
+      (sum, line) =>
+        sum + (parseAmountToPaisa(line.unitCost) ?? 0) * (Number(line.orderedQty) || 0),
       0,
     );
     const additional = costs.reduce(
@@ -86,6 +92,17 @@ export function PurchaseForm({
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   const updateCost = (key: string, patch: Partial<Cost>) =>
     setCosts((current) => current.map((cost) => (cost.key === key ? { ...cost, ...patch } : cost)));
+  const lineGroups = Array.from(
+    lines.reduce((groups, line) => {
+      const name =
+        variants.find((entry) => entry.id === line.variantId)?.productName ??
+        "Choose a base product";
+      const group = groups.get(name) ?? [];
+      group.push(line);
+      groups.set(name, group);
+      return groups;
+    }, new Map<string, Line[]>()),
+  );
 
   return (
     <form action={formAction} className="space-y-3">
@@ -94,7 +111,12 @@ export function PurchaseForm({
       <section className="card card-pad grid gap-3 sm:grid-cols-3">
         <label>
           <span className="field-label">Supplier *</span>
-          <select value={supplierId} onChange={(event) => setSupplierId(event.target.value)} className="input" required>
+          <select
+            value={supplierId}
+            onChange={(event) => setSupplierId(event.target.value)}
+            className="input"
+            required
+          >
             <option value="">Select a supplier…</option>
             {suppliers.map((supplier) => (
               <option key={supplier.id} value={supplier.id}>
@@ -106,11 +128,22 @@ export function PurchaseForm({
         </label>
         <label>
           <span className="field-label">Purchase date *</span>
-          <input type="date" value={purchaseDate} onChange={(event) => setPurchaseDate(event.target.value)} className="input" required />
+          <input
+            type="date"
+            value={purchaseDate}
+            onChange={(event) => setPurchaseDate(event.target.value)}
+            className="input"
+            required
+          />
         </label>
         <label>
           <span className="field-label">Notes</span>
-          <input value={notes} onChange={(event) => setNotes(event.target.value)} className="input" placeholder="Container, invoice ref…" />
+          <input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            className="input"
+            placeholder="Container, invoice ref…"
+          />
         </label>
       </section>
 
@@ -118,7 +151,9 @@ export function PurchaseForm({
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Products</h2>
-            <p className="text-xs text-slate-500">Costs enter inventory at weighted average (WAC) when received.</p>
+            <p className="text-xs text-slate-500">
+              Costs enter inventory at weighted average (WAC) when received.
+            </p>
           </div>
           <button
             type="button"
@@ -130,62 +165,85 @@ export function PurchaseForm({
         </div>
 
         <div className="divide-y divide-slate-100">
-          {lines.map((line, index) => {
-            const option = variants.find((entry) => entry.id === line.variantId);
-            return (
-              <div key={line.key} className="space-y-2 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Line {index + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => setLines((current) => (current.length === 1 ? current : current.filter((entry) => entry.key !== line.key)))}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                    aria-label={`Remove line ${index + 1}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-[1fr_7rem_9rem]">
-                  <div>
-                    <span className="field-label">Variant</span>
-                    <VariantSelect
-                      name={`variant_${line.key}`}
-                      options={variants}
-                      value={line.variantId}
-                      onChange={(value) => {
-                        const chosen = variants.find((entry) => entry.id === value);
-                        updateLine(line.key, {
-                          variantId: value,
-                          unitCost: line.unitCost || (chosen ? String(chosen.avgCost) : ""),
-                        });
-                      }}
-                      showAvailable={false}
-                    />
-                  </div>
-                  <label>
-                    <span className="field-label">Qty</span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={line.orderedQty}
-                      onChange={(event) => updateLine(line.key, { orderedQty: event.target.value })}
-                      className="input"
-                    />
-                  </label>
-                  <label>
-                    <span className="field-label">Unit cost</span>
-                    <input
-                      value={line.unitCost}
-                      onChange={(event) => updateLine(line.key, { unitCost: event.target.value })}
-                      className="input"
-                      inputMode="decimal"
-                      placeholder={option ? String(option.avgCost) : "0.00"}
-                    />
-                  </label>
-                </div>
+          {lineGroups.map(([productName, groupLines]) => (
+            <section key={productName}>
+              <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800">
+                {productName}{" "}
+                <span className="font-normal text-slate-500">
+                  · {groupLines.length} variant line(s)
+                </span>
               </div>
-            );
-          })}
+              {groupLines.map((line) => {
+                const index = lines.findIndex((entry) => entry.key === line.key);
+                const option = variants.find((entry) => entry.id === line.variantId);
+                return (
+                  <div key={line.key} className="space-y-2 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Line {index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLines((current) =>
+                            current.length === 1
+                              ? current
+                              : current.filter((entry) => entry.key !== line.key),
+                          )
+                        }
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                        aria-label={`Remove line ${index + 1}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-[1fr_7rem_9rem]">
+                      <div>
+                        <span className="field-label">Variant</span>
+                        <VariantSelect
+                          name={`variant_${line.key}`}
+                          options={variants}
+                          value={line.variantId}
+                          onChange={(value) => {
+                            const chosen = variants.find((entry) => entry.id === value);
+                            updateLine(line.key, {
+                              variantId: value,
+                              unitCost: line.unitCost || (chosen ? String(chosen.avgCost) : ""),
+                            });
+                          }}
+                          showAvailable={false}
+                        />
+                      </div>
+                      <label>
+                        <span className="field-label">Qty</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={line.orderedQty}
+                          onChange={(event) =>
+                            updateLine(line.key, { orderedQty: event.target.value })
+                          }
+                          className="input"
+                        />
+                      </label>
+                      <label>
+                        <span className="field-label">Unit cost</span>
+                        <input
+                          value={line.unitCost}
+                          onChange={(event) =>
+                            updateLine(line.key, { unitCost: event.target.value })
+                          }
+                          className="input"
+                          inputMode="decimal"
+                          placeholder={option ? String(option.avgCost) : "0.00"}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
         </div>
       </section>
 
@@ -193,7 +251,9 @@ export function PurchaseForm({
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Additional costs</h2>
-            <p className="text-xs text-slate-500">Freight, customs, duty — allocated across lines and folded into WAC.</p>
+            <p className="text-xs text-slate-500">
+              Freight, customs, duty — allocated across lines and folded into WAC.
+            </p>
           </div>
           <button
             type="button"
@@ -205,22 +265,43 @@ export function PurchaseForm({
         </div>
 
         {costs.length === 0 ? (
-          <p className="px-4 py-4 text-xs text-slate-500">No additional costs. Landed cost equals the line totals.</p>
+          <p className="px-4 py-4 text-xs text-slate-500">
+            No additional costs. Landed cost equals the line totals.
+          </p>
         ) : (
           <div className="space-y-2 p-3">
             {costs.map((cost, index) => (
-              <div key={cost.key} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-2 lg:grid-cols-6">
+              <div
+                key={cost.key}
+                className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-2 lg:grid-cols-6"
+              >
                 <label className="lg:col-span-2">
                   <span className="field-label">Label {index + 1}</span>
-                  <input value={cost.label} onChange={(event) => updateCost(cost.key, { label: event.target.value })} className="input input-sm" placeholder="Freight" />
+                  <input
+                    value={cost.label}
+                    onChange={(event) => updateCost(cost.key, { label: event.target.value })}
+                    className="input input-sm"
+                    placeholder="Freight"
+                  />
                 </label>
                 <label>
                   <span className="field-label">Amount</span>
-                  <input value={cost.amount} onChange={(event) => updateCost(cost.key, { amount: event.target.value })} className="input input-sm" inputMode="decimal" />
+                  <input
+                    value={cost.amount}
+                    onChange={(event) => updateCost(cost.key, { amount: event.target.value })}
+                    className="input input-sm"
+                    inputMode="decimal"
+                  />
                 </label>
                 <label>
                   <span className="field-label">Type</span>
-                  <select value={cost.type} onChange={(event) => updateCost(cost.key, { type: event.target.value as Cost["type"] })} className="input input-sm">
+                  <select
+                    value={cost.type}
+                    onChange={(event) =>
+                      updateCost(cost.key, { type: event.target.value as Cost["type"] })
+                    }
+                    className="input input-sm"
+                  >
                     <option value="SHARED">Shared</option>
                     <option value="DIRECT">Direct</option>
                   </select>
@@ -229,7 +310,11 @@ export function PurchaseForm({
                   <span className="field-label">Allocate by</span>
                   <select
                     value={cost.allocationMethod}
-                    onChange={(event) => updateCost(cost.key, { allocationMethod: event.target.value as Cost["allocationMethod"] })}
+                    onChange={(event) =>
+                      updateCost(cost.key, {
+                        allocationMethod: event.target.value as Cost["allocationMethod"],
+                      })
+                    }
                     className="input input-sm"
                     disabled={cost.type === "DIRECT"}
                   >
@@ -243,14 +328,18 @@ export function PurchaseForm({
                     <input
                       type="checkbox"
                       checked={cost.includeInValuation}
-                      onChange={(event) => updateCost(cost.key, { includeInValuation: event.target.checked })}
+                      onChange={(event) =>
+                        updateCost(cost.key, { includeInValuation: event.target.checked })
+                      }
                       className="h-4 w-4 rounded border-slate-300"
                     />
                     In valuation
                   </label>
                   <button
                     type="button"
-                    onClick={() => setCosts((current) => current.filter((entry) => entry.key !== cost.key))}
+                    onClick={() =>
+                      setCosts((current) => current.filter((entry) => entry.key !== cost.key))
+                    }
                     className="mb-1 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
                     aria-label="Remove cost"
                   >
@@ -266,8 +355,9 @@ export function PurchaseForm({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5 text-xs text-slate-600">
           <p>
-            {totals.units} unit(s) · goods <span className="tabular-nums">{formatPaisa(totals.subtotal)}</span> ·
-            additional <span className="tabular-nums">{formatPaisa(totals.additional)}</span>
+            {totals.units} unit(s) · goods{" "}
+            <span className="tabular-nums">{formatPaisa(totals.subtotal)}</span> · additional{" "}
+            <span className="tabular-nums">{formatPaisa(totals.additional)}</span>
           </p>
           <p className="text-sm font-semibold text-slate-900">
             Landed cost <span className="tabular-nums">{formatPaisa(totals.landed)}</span>

@@ -21,18 +21,23 @@ export default async function NewPurchasePage() {
     id: variant.id,
     sku: variant.sku,
     label: variant.label,
+    productName: variant.productName,
     avgCost: variant.avgCost.toString(),
   }));
 
   return (
     <div className="space-y-3">
       <div>
-        <Link href="/purchases" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+        <Link
+          href="/purchases"
+          className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Purchases
         </Link>
         <h1 className="text-lg font-semibold text-slate-900">New purchase</h1>
         <p className="text-sm text-slate-500">
-          Stock enters inventory only at receiving, at the landed cost per unit. Nothing is posted on save.
+          Stock enters inventory only at receiving, at the landed cost per unit. Nothing is posted
+          on save.
         </p>
       </div>
 
@@ -42,7 +47,12 @@ export default async function NewPurchasePage() {
             <CardTitle>Add your first supplier</CardTitle>
           </CardHeader>
           <CardBody>
-            <ActionForm action={createSupplierAction} submitLabel="Save supplier" resetOnSuccess className="grid gap-2 sm:grid-cols-2">
+            <ActionForm
+              action={createSupplierAction}
+              submitLabel="Save supplier"
+              resetOnSuccess
+              className="grid gap-2 sm:grid-cols-2"
+            >
               <label>
                 <span className="field-label">Name *</span>
                 <input name="name" className="input" required />
@@ -69,14 +79,25 @@ export default async function NewPurchasePage() {
       ) : (
         <>
           <PurchaseForm
-            suppliers={suppliers.map((supplier) => ({ id: supplier.id, name: supplier.name, phone: supplier.phone }))}
+            suppliers={suppliers.map((supplier) => ({
+              id: supplier.id,
+              name: supplier.name,
+              phone: supplier.phone,
+            }))}
             variants={options}
             today={toDateInputValue(new Date())}
           />
 
           <details className="card card-pad">
-            <summary className="cursor-pointer text-sm font-medium text-slate-700">Add another supplier</summary>
-            <ActionForm action={createSupplierAction} submitLabel="Save supplier" resetOnSuccess className="mt-3 grid gap-2 sm:grid-cols-2">
+            <summary className="cursor-pointer text-sm font-medium text-slate-700">
+              Add another supplier
+            </summary>
+            <ActionForm
+              action={createSupplierAction}
+              submitLabel="Save supplier"
+              resetOnSuccess
+              className="mt-3 grid gap-2 sm:grid-cols-2"
+            >
               <label>
                 <span className="field-label">Name *</span>
                 <input name="name" className="input" required />

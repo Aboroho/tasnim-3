@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, RotateCcw, Truck } from "lucide-react";
 import { can, requireStoreContext } from "@/server/auth/context";
@@ -48,18 +49,30 @@ export default async function OrderDetailPage({
   const canCancel = can(context, "orders.cancel");
   const canRecordDelivery = can(context, "delivery.record");
   const dispatched = order.items.some((item) => item.dispatchedQty > 0);
+  const itemGroups = Array.from(
+    order.items.reduce((groups, item) => {
+      const group = groups.get(item.productName) ?? [];
+      group.push(item);
+      groups.set(item.productName, group);
+      return groups;
+    }, new Map<string, typeof order.items>()),
+  );
 
   return (
     <div className="space-y-3">
       {created ? (
         <p className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          <CheckCircle2 className="h-4 w-4" /> Order created. Stock is reserved for {order.store.name}.
+          <CheckCircle2 className="h-4 w-4" /> Order created. Stock is reserved for{" "}
+          {order.store.name}.
         </p>
       ) : null}
 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <Link href="/orders" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+          <Link
+            href="/orders"
+            className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+          >
             <ArrowLeft className="h-3.5 w-3.5" /> Orders
           </Link>
           <div className="flex flex-wrap items-center gap-2">
@@ -82,7 +95,11 @@ export default async function OrderDetailPage({
             </ActionForm>
           ) : null}
           {canDispatch && order.status === "READY_TO_DISPATCH" ? (
-            <ActionForm action={confirmDispatchAction} submitLabel="Confirm dispatch" submitSize="sm">
+            <ActionForm
+              action={confirmDispatchAction}
+              submitLabel="Confirm dispatch"
+              submitSize="sm"
+            >
               <input type="hidden" name="orderId" value={order.id} />
               <span className="sr-only">Confirm dispatch</span>
             </ActionForm>
@@ -106,7 +123,9 @@ export default async function OrderDetailPage({
           <Card>
             <CardHeader>
               <CardTitle>Items</CardTitle>
-              <span className="text-xs text-slate-500">Snapshots preserved from the moment of sale</span>
+              <span className="text-xs text-slate-500">
+                Snapshots preserved from the moment of sale
+              </span>
             </CardHeader>
             <div className="overflow-x-auto">
               <table className="data-table">
@@ -121,25 +140,37 @@ export default async function OrderDetailPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {order.items.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <p className="text-sm font-medium text-slate-800">{item.productName}</p>
-                        <p className="text-[11px] text-slate-500">
-                          <span className="font-mono">{item.sku}</span>
-                          {item.attributesText ? ` · ${item.attributesText}` : ""}
-                        </p>
-                      </td>
-                      <td className="text-right tabular-nums">{formatMoney(item.unitPrice)}</td>
-                      <td className="text-right tabular-nums">{item.quantity}</td>
-                      <td className="text-right tabular-nums text-slate-500">{formatMoney(item.lineDiscount)}</td>
-                      <td className="text-right tabular-nums font-medium">{formatMoney(item.lineTotal)}</td>
-                      <td className="hidden text-right text-[11px] text-slate-500 sm:table-cell">
-                        {item.dispatchedQty === 0
-                          ? "Not dispatched"
-                          : `D ${item.deliveredQty} / R ${item.returnedQty} / P ${item.returnInProgressQty}`}
-                      </td>
-                    </tr>
+                  {itemGroups.map(([productName, items]) => (
+                    <Fragment key={productName}>
+                      <tr className="bg-slate-50">
+                        <td colSpan={6} className="text-xs font-semibold text-slate-800">
+                          {productName}
+                        </td>
+                      </tr>
+                      {items.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <p className="pl-4 text-xs text-slate-700">
+                              <span className="font-mono">{item.sku}</span>
+                              {item.attributesText ? ` · ${item.attributesText}` : ""}
+                            </p>
+                          </td>
+                          <td className="text-right tabular-nums">{formatMoney(item.unitPrice)}</td>
+                          <td className="text-right tabular-nums">{item.quantity}</td>
+                          <td className="text-right tabular-nums text-slate-500">
+                            {formatMoney(item.lineDiscount)}
+                          </td>
+                          <td className="text-right tabular-nums font-medium">
+                            {formatMoney(item.lineTotal)}
+                          </td>
+                          <td className="hidden text-right text-[11px] text-slate-500 sm:table-cell">
+                            {item.dispatchedQty === 0
+                              ? "Not dispatched"
+                              : `D ${item.deliveredQty} / R ${item.returnedQty} / P ${item.returnInProgressQty}`}
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -186,7 +217,9 @@ export default async function OrderDetailPage({
                 <Truck className="h-4 w-4 text-slate-400" /> Delivery outcomes
               </CardTitle>
               <span className="text-xs text-slate-500">
-                {dispatched ? "Record what the courier reports per item" : "Available after dispatch is confirmed"}
+                {dispatched
+                  ? "Record what the courier reports per item"
+                  : "Available after dispatch is confirmed"}
               </span>
             </CardHeader>
             <CardBody>
@@ -208,8 +241,8 @@ export default async function OrderDetailPage({
                 <div className="space-y-2 text-sm text-slate-600">
                   {!dispatched ? (
                     <p>
-                      Nothing is dispatched yet. Confirm physical handover first — courier booking alone does not move
-                      stock.
+                      Nothing is dispatched yet. Confirm physical handover first — courier booking
+                      alone does not move stock.
                     </p>
                   ) : (
                     <p>You do not have permission to record delivery outcomes.</p>
@@ -219,7 +252,8 @@ export default async function OrderDetailPage({
                       {order.items.flatMap((item) =>
                         item.outcomes.map((outcome) => (
                           <li key={outcome.id}>
-                            {item.sku}: {outcome.quantity} {outcome.type.toLowerCase().replaceAll("_", " ")} ·{" "}
+                            {item.sku}: {outcome.quantity}{" "}
+                            {outcome.type.toLowerCase().replaceAll("_", " ")} ·{" "}
                             {formatDateTime(outcome.createdAt)}
                           </li>
                         )),
@@ -255,16 +289,27 @@ export default async function OrderDetailPage({
                 <div className="space-y-1 border-t border-slate-200 pt-2">
                   {order.notesHistory.map((note) => (
                     <p key={note.id} className="text-xs text-slate-600">
-                      <span className="text-slate-400">{formatDateTime(note.createdAt)}</span> · {note.note}
+                      <span className="text-slate-400">{formatDateTime(note.createdAt)}</span> ·{" "}
+                      {note.note}
                     </p>
                   ))}
                 </div>
               ) : null}
 
               {can(context, "orders.update") ? (
-                <ActionForm action={addOrderNoteAction} submitLabel="Add note" submitSize="sm" className="flex gap-2">
+                <ActionForm
+                  action={addOrderNoteAction}
+                  submitLabel="Add note"
+                  submitSize="sm"
+                  className="flex gap-2"
+                >
                   <input type="hidden" name="orderId" value={order.id} />
-                  <input name="note" className="input input-sm" placeholder="Internal note…" required />
+                  <input
+                    name="note"
+                    className="input input-sm"
+                    placeholder="Internal note…"
+                    required
+                  />
                 </ActionForm>
               ) : null}
             </CardBody>
@@ -279,7 +324,9 @@ export default async function OrderDetailPage({
             <CardBody className="space-y-1 text-sm">
               <p className="font-medium text-slate-800">{order.customerName}</p>
               <p className="text-slate-600">{order.customerPhone}</p>
-              {order.customerAltPhone ? <p className="text-slate-500">{order.customerAltPhone}</p> : null}
+              {order.customerAltPhone ? (
+                <p className="text-slate-500">{order.customerAltPhone}</p>
+              ) : null}
               <p className="pt-1 text-xs text-slate-600">{order.deliveryAddress}</p>
               <p className="text-xs text-slate-500">
                 {[order.deliveryArea, order.deliveryCity].filter(Boolean).join(", ") || "—"}
@@ -287,7 +334,9 @@ export default async function OrderDetailPage({
               <Link href={`/customers/${order.customer.id}`} className="link text-xs">
                 Customer history
               </Link>
-              {order.notes ? <p className="pt-1 text-xs text-amber-700">Note: {order.notes}</p> : null}
+              {order.notes ? (
+                <p className="pt-1 text-xs text-amber-700">Note: {order.notes}</p>
+              ) : null}
             </CardBody>
           </Card>
 
@@ -296,7 +345,8 @@ export default async function OrderDetailPage({
               <CardTitle>Courier</CardTitle>
               {booking?.latestCourierStatus ? (
                 <Badge tone={COURIER_STATUS_TONES[booking.latestCourierStatus] ?? "neutral"}>
-                  {COURIER_STATUS_LABELS[booking.latestCourierStatus] ?? booking.latestCourierStatus}
+                  {COURIER_STATUS_LABELS[booking.latestCourierStatus] ??
+                    booking.latestCourierStatus}
                 </Badge>
               ) : (
                 <Badge tone="muted">Not booked</Badge>
@@ -306,7 +356,8 @@ export default async function OrderDetailPage({
               {booking ? (
                 <>
                   <p>
-                    {booking.provider.name} · consignment <span className="font-mono">{booking.consignmentId}</span>
+                    {booking.provider.name} · consignment{" "}
+                    <span className="font-mono">{booking.consignmentId}</span>
                   </p>
                   <p>
                     Tracking <span className="font-mono">{booking.trackingCode ?? "—"}</span>
@@ -323,19 +374,23 @@ export default async function OrderDetailPage({
                       ))}
                     </ul>
                   ) : null}
-                  <ActionForm action={refreshTrackingAction} submitLabel="Refresh status" submitSize="sm">
+                  <ActionForm
+                    action={refreshTrackingAction}
+                    submitLabel="Refresh status"
+                    submitSize="sm"
+                  >
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <input type="hidden" name="orderId" value={order.id} />
                   </ActionForm>
                   <p className="text-[11px] text-slate-400">
-                    Courier status is provider-managed and read-only. Booking does not move stock; confirmed dispatch
-                    does.
+                    Courier status is provider-managed and read-only. Booking does not move stock;
+                    confirmed dispatch does.
                   </p>
                 </>
               ) : (
                 <p>
-                  No booking yet. Use <strong>Send to courier</strong> to create the consignment, then confirm dispatch
-                  after physical handover.
+                  No booking yet. Use <strong>Send to courier</strong> to create the consignment,
+                  then confirm dispatch after physical handover.
                 </p>
               )}
 
@@ -345,7 +400,8 @@ export default async function OrderDetailPage({
                   <ul className="space-y-0.5">
                     {order.bookingAttempts.map((attempt) => (
                       <li key={attempt.id}>
-                        #{attempt.attemptNumber} {attempt.result.toLowerCase()} · {formatDateTime(attempt.requestSentAt)}
+                        #{attempt.attemptNumber} {attempt.result.toLowerCase()} ·{" "}
+                        {formatDateTime(attempt.requestSentAt)}
                         {attempt.errorMessage ? ` · ${attempt.errorMessage}` : ""}
                       </li>
                     ))}
@@ -370,11 +426,15 @@ export default async function OrderDetailPage({
                   <p>Courier charge {formatMoney(order.settlementCourierCharge ?? 0)}</p>
                   <p>Return charge {formatMoney(order.settlementReturnCharge ?? 0)}</p>
                   <p>Other deductions {formatMoney(order.settlementOtherDeduction ?? 0)}</p>
-                  <p className="font-medium text-slate-800">Net payable {formatMoney(order.settlementNetPayable ?? 0)}</p>
+                  <p className="font-medium text-slate-800">
+                    Net payable {formatMoney(order.settlementNetPayable ?? 0)}
+                  </p>
                   <p>Settled {formatDateTime(order.settlementDate)}</p>
                 </>
               ) : (
-                <p>No confirmed settlement. Settlement data is managed from the Payments section.</p>
+                <p>
+                  No confirmed settlement. Settlement data is managed from the Payments section.
+                </p>
               )}
 
               {order.settlementAllocations.length > 0 ? (
@@ -433,9 +493,19 @@ export default async function OrderDetailPage({
                 <CardTitle>Cancel order</CardTitle>
               </CardHeader>
               <CardBody>
-                <ActionForm action={cancelOrderAction} submitLabel="Cancel order" submitVariant="danger" submitSize="sm">
+                <ActionForm
+                  action={cancelOrderAction}
+                  submitLabel="Cancel order"
+                  submitVariant="danger"
+                  submitSize="sm"
+                >
                   <input type="hidden" name="orderId" value={order.id} />
-                  <input name="reason" className="input input-sm" placeholder="Reason for cancellation" required />
+                  <input
+                    name="reason"
+                    className="input input-sm"
+                    placeholder="Reason for cancellation"
+                    required
+                  />
                   <p className="text-[11px] text-slate-500">
                     Cancelling releases the stock reservation and is recorded in the audit trail.
                   </p>

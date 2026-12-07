@@ -13,7 +13,8 @@ export default async function NewTransferPage() {
       <div>
         <h1 className="text-lg font-semibold text-slate-900">New store transfer</h1>
         <p className="text-sm text-slate-500">
-          Stock leaves {context.activeStore.name} when dispatched and enters the destination when received.
+          Stock leaves {context.activeStore.name} when dispatched and enters the destination when
+          received.
         </p>
       </div>
       <TransferForm
@@ -23,6 +24,7 @@ export default async function NewTransferPage() {
           id: variant.id,
           sku: variant.sku,
           label: variant.label,
+          productName: variant.productName,
           available: variant.available,
         }))}
       />

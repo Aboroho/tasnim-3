@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { can, requireStoreContext } from "@/server/auth/context";
@@ -33,30 +34,61 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
           id: true,
           quantity: true,
           receivedQuantity: true,
-          variant: { select: { sku: true, attributesText: true, product: { select: { name: true } } } },
+          variant: {
+            select: { sku: true, attributesText: true, product: { select: { name: true } } },
+          },
         },
       },
     },
   });
   if (!transfer) notFound();
+  const itemGroups = Array.from(
+    transfer.items.reduce((groups, item) => {
+      const name = item.variant.product.name;
+      const group = groups.get(name) ?? [];
+      group.push(item);
+      groups.set(name, group);
+      return groups;
+    }, new Map<string, typeof transfer.items>()),
+  );
 
-  const canDispatch = transfer.status === "DRAFT" && transfer.fromStore.id === context.activeStore.id && can(context, "transfers.create");
-  const canReceive = transfer.status === "IN_TRANSIT" && transfer.toStore.id === context.activeStore.id && can(context, "transfers.receive");
+  const canDispatch =
+    transfer.status === "DRAFT" &&
+    transfer.fromStore.id === context.activeStore.id &&
+    can(context, "transfers.create");
+  const canReceive =
+    transfer.status === "IN_TRANSIT" &&
+    transfer.toStore.id === context.activeStore.id &&
+    can(context, "transfers.receive");
 
   return (
     <div className="space-y-3">
       <div>
-        <Link href="/inventory/transfers" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+        <Link
+          href="/inventory/transfers"
+          className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Transfers
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-mono text-lg font-semibold text-slate-900">{transfer.transferNumber}</h1>
-          <Badge tone={transfer.status === "RECEIVED" ? "success" : transfer.status === "IN_TRANSIT" ? "info" : "neutral"}>
+          <h1 className="font-mono text-lg font-semibold text-slate-900">
+            {transfer.transferNumber}
+          </h1>
+          <Badge
+            tone={
+              transfer.status === "RECEIVED"
+                ? "success"
+                : transfer.status === "IN_TRANSIT"
+                  ? "info"
+                  : "neutral"
+            }
+          >
             {TRANSFER_STATUS_LABELS[transfer.status] ?? transfer.status}
           </Badge>
         </div>
         <p className="text-sm text-slate-500">
-          {transfer.fromStore.name} → {transfer.toStore.name} · created {formatDateTime(transfer.createdAt)}
+          {transfer.fromStore.name} → {transfer.toStore.name} · created{" "}
+          {formatDateTime(transfer.createdAt)}
         </p>
       </div>
 
@@ -74,17 +106,25 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
               </tr>
             </thead>
             <tbody>
-              {transfer.items.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <p className="text-sm text-slate-800">{item.variant.product.name}</p>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      {item.variant.sku} · {item.variant.attributesText ?? "—"}
-                    </p>
-                  </td>
-                  <td className="text-right tabular-nums">{item.quantity}</td>
-                  <td className="text-right tabular-nums">{item.receivedQuantity}</td>
-                </tr>
+              {itemGroups.map(([productName, items]) => (
+                <Fragment key={productName}>
+                  <tr className="bg-slate-50">
+                    <td colSpan={3} className="text-xs font-semibold text-slate-800">
+                      {productName}
+                    </td>
+                  </tr>
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <p className="pl-4 font-mono text-xs text-slate-700">
+                          {item.variant.sku} · {item.variant.attributesText ?? "—"}
+                        </p>
+                      </td>
+                      <td className="text-right tabular-nums">{item.quantity}</td>
+                      <td className="text-right tabular-nums">{item.receivedQuantity}</td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -100,7 +140,11 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
             <p className="text-xs">Received: {formatDateTime(transfer.receivedAt)}</p>
 
             {canDispatch ? (
-              <ActionForm action={dispatchTransferAction} submitLabel="Confirm dispatch" submitSize="sm">
+              <ActionForm
+                action={dispatchTransferAction}
+                submitLabel="Confirm dispatch"
+                submitSize="sm"
+              >
                 <input type="hidden" name="transferId" value={transfer.id} />
                 <p className="text-xs text-slate-500">
                   This reduces stock at {transfer.fromStore.name} and marks the units in transit.
@@ -109,7 +153,11 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
             ) : null}
 
             {canReceive ? (
-              <ActionForm action={receiveTransferAction} submitLabel="Confirm receipt" submitSize="sm">
+              <ActionForm
+                action={receiveTransferAction}
+                submitLabel="Confirm receipt"
+                submitSize="sm"
+              >
                 <input type="hidden" name="transferId" value={transfer.id} />
                 <p className="text-xs text-slate-500">
                   Adds the transferred units to {transfer.toStore.name} and closes the transfer.
@@ -118,7 +166,9 @@ export default async function TransferDetailPage({ params }: { params: Promise<{
             ) : null}
 
             {!canDispatch && !canReceive ? (
-              <p className="text-xs text-slate-500">No action is available for you on this transfer.</p>
+              <p className="text-xs text-slate-500">
+                No action is available for you on this transfer.
+              </p>
             ) : null}
           </CardBody>
         </Card>

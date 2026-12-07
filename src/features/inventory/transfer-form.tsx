@@ -18,7 +18,9 @@ export function TransferForm({
   variants: VariantOption[];
 }) {
   const [state, formAction, pending] = useActionState(createTransferAction, null);
-  const [toStoreId, setToStoreId] = useState(stores.find((store) => store.id !== fromStoreId)?.id ?? "");
+  const [toStoreId, setToStoreId] = useState(
+    stores.find((store) => store.id !== fromStoreId)?.id ?? "",
+  );
   const [note, setNote] = useState("");
   const [rows, setRows] = useState<Row[]>([{ key: 1, variantId: "", quantity: "1" }]);
   const [nextKey, setNextKey] = useState(2);
@@ -38,6 +40,17 @@ export function TransferForm({
 
   const updateRow = (key: number, patch: Partial<Row>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const rowGroups = Array.from(
+    rows.reduce((groups, row) => {
+      const name =
+        variants.find((variant) => variant.id === row.variantId)?.productName ??
+        "Choose a base product";
+      const group = groups.get(name) ?? [];
+      group.push(row);
+      groups.set(name, group);
+      return groups;
+    }, new Map<string, Row[]>()),
+  );
 
   return (
     <form action={formAction} className="space-y-4">
@@ -81,7 +94,12 @@ export function TransferForm({
           <label className="field-label" htmlFor="note">
             Note
           </label>
-          <input id="note" value={note} onChange={(event) => setNote(event.target.value)} className="input" />
+          <input
+            id="note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            className="input"
+          />
         </div>
       </div>
 
@@ -99,41 +117,59 @@ export function TransferForm({
             <Plus className="h-3.5 w-3.5" /> Add item
           </button>
         </div>
-        <div className="space-y-3 p-3">
-          {rows.map((row) => (
-            <div key={row.key} className="grid gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_6rem_2rem]">
-              <VariantSelect
-                options={variants}
-                value={row.variantId}
-                onChange={(value) => updateRow(row.key, { variantId: value })}
-                showAvailable
-              />
-              <div>
-                <label className="field-label">Qty</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={row.quantity}
-                  onChange={(event) => updateRow(row.key, { quantity: event.target.value })}
-                  className="input"
-                />
+        <div className="divide-y divide-slate-100">
+          {rowGroups.map(([productName, groupRows]) => (
+            <section key={productName}>
+              <div className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800">
+                {productName}{" "}
+                <span className="font-normal text-slate-500">· {groupRows.length} variant(s)</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}
-                className="self-end rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                aria-label="Remove item"
-                disabled={rows.length === 1}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+              <div className="space-y-2 p-3">
+                {groupRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="grid gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_6rem_2rem]"
+                  >
+                    <VariantSelect
+                      options={variants}
+                      value={row.variantId}
+                      onChange={(value) => updateRow(row.key, { variantId: value })}
+                      showAvailable
+                    />
+                    <div>
+                      <label className="field-label">Qty</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={row.quantity}
+                        onChange={(event) => updateRow(row.key, { quantity: event.target.value })}
+                        className="input"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRows((current) => current.filter((entry) => entry.key !== row.key))
+                      }
+                      className="self-end rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                      aria-label="Remove item"
+                      disabled={rows.length === 1}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </div>
 
       <div className="flex justify-end gap-2">
-        <Link href="/inventory/transfers" className="inline-flex h-9 items-center px-2 text-sm text-slate-600 hover:underline">
+        <Link
+          href="/inventory/transfers"
+          className="inline-flex h-9 items-center px-2 text-sm text-slate-600 hover:underline"
+        >
           Cancel
         </Link>
         <button

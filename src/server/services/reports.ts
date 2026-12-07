@@ -12,7 +12,12 @@ function rangeWhere(range: ReportRange) {
 /** Sales totals grouped by Dhaka calendar day. */
 export async function salesByDate(range: ReportRange, storeId?: string) {
   const rows = await db.$queryRaw<
-    Array<{ day: string; orders: bigint | number; gross: Prisma.Decimal; discounts: Prisma.Decimal }>
+    Array<{
+      day: string;
+      orders: bigint | number;
+      gross: Prisma.Decimal;
+      discounts: Prisma.Decimal;
+    }>
   >`
     SELECT DATE(CONVERT_TZ(\`placedAt\`, '+00:00', '+06:00')) AS day,
            COUNT(*) AS orders,
@@ -172,9 +177,7 @@ export async function inventoryBalanceReport(input: {
           },
         }
       : {}),
-    ...(input.lowOnly
-      ? { onHand: { lte: input.threshold ?? 5 } }
-      : {}),
+    ...(input.lowOnly ? { onHand: { lte: input.threshold ?? 5 } } : {}),
   };
   const [total, rows] = await Promise.all([
     db.inventoryBalance.count({ where }),
@@ -207,6 +210,73 @@ export async function inventoryBalanceReport(input: {
   return { rows, total };
 }
 
+/** Inventory overview is product-paginated, while every balance stays attached
+ * to its exact variant and active store. Expanded rows use one batched relation query.
+ */
+export async function inventoryProductBalanceReport(input: {
+  storeId: string;
+  search?: string;
+  lowOnly?: boolean;
+  threshold?: number;
+  page: number;
+  pageSize: number;
+}) {
+  const balanceWhere: Prisma.InventoryBalanceWhereInput = {
+    storeId: input.storeId,
+    ...(input.lowOnly ? { onHand: { lte: input.threshold ?? 5 } } : {}),
+  };
+  const where: Prisma.ProductWhereInput = {
+    ...(input.search
+      ? {
+          OR: [
+            { name: { contains: input.search } },
+            { baseSku: { contains: input.search } },
+            { variants: { some: { sku: { contains: input.search } } } },
+          ],
+        }
+      : {}),
+    ...(input.lowOnly ? { variants: { some: { balances: { some: balanceWhere } } } } : {}),
+  };
+  const [total, products] = await Promise.all([
+    db.product.count({ where }),
+    db.product.findMany({
+      where,
+      orderBy: { name: "asc" },
+      skip: (input.page - 1) * input.pageSize,
+      take: input.pageSize,
+      select: {
+        id: true,
+        name: true,
+        baseSku: true,
+        category: { select: { name: true } },
+        images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
+        variants: {
+          orderBy: { sku: "asc" },
+          select: {
+            id: true,
+            sku: true,
+            attributesText: true,
+            imageUrl: true,
+            avgCost: true,
+            balances: {
+              where: { storeId: input.storeId },
+              select: {
+                onHand: true,
+                reserved: true,
+                courierCustody: true,
+                transferInTransit: true,
+                returnInProgress: true,
+                damaged: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+  ]);
+  return { rows: products, total };
+}
+
 export async function inventoryMovementsReport(input: {
   storeId?: string;
   variantId?: string;
@@ -221,7 +291,12 @@ export async function inventoryMovementsReport(input: {
     ...(input.variantId ? { variantId: input.variantId } : {}),
     ...(input.type ? { type: input.type as Prisma.InventoryMovementWhereInput["type"] } : {}),
     ...(input.from || input.to
-      ? { createdAt: { ...(input.from ? { gte: input.from } : {}), ...(input.to ? { lte: input.to } : {}) } }
+      ? {
+          createdAt: {
+            ...(input.from ? { gte: input.from } : {}),
+            ...(input.to ? { lte: input.to } : {}),
+          },
+        }
       : {}),
   };
   const [total, rows] = await Promise.all([
@@ -319,7 +394,9 @@ export async function customerOrderHistory(customerId: string) {
         notes: true,
         isBlocked: true,
         createdAt: true,
-        addresses: { select: { id: true, label: true, address: true, area: true, city: true, isDefault: true } },
+        addresses: {
+          select: { id: true, label: true, address: true, area: true, city: true, isDefault: true },
+        },
       },
     }),
     db.order.findMany({
@@ -346,7 +423,16 @@ export async function unsettledOrders(storeId?: string, limit = 25) {
     where: {
       bookingStatus: "BOOKED",
       settlementStatus: { not: "CONFIRMED" },
-      status: { in: ["DISPATCHED", "PARTIALLY_DELIVERED", "DELIVERED", "RETURN_IN_PROGRESS", "PARTIALLY_RETURNED", "RETURNED"] },
+      status: {
+        in: [
+          "DISPATCHED",
+          "PARTIALLY_DELIVERED",
+          "DELIVERED",
+          "RETURN_IN_PROGRESS",
+          "PARTIALLY_RETURNED",
+          "RETURNED",
+        ],
+      },
       ...(storeId ? { storeId } : {}),
     },
     orderBy: { dispatchedAt: "asc" },
@@ -369,5 +455,7 @@ export function toCsv(headers: string[], rows: (string | number | null | undefin
     if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
     return text;
   };
-  return [headers.map(escape).join(","), ...rows.map((row) => row.map(escape).join(","))].join("\r\n");
+  return [headers.map(escape).join(","), ...rows.map((row) => row.map(escape).join(","))].join(
+    "\r\n",
+  );
 }

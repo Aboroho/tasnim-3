@@ -17,6 +17,7 @@ import {
 } from "@/server/services/orders";
 import { refreshTracking, sendToCourier } from "@/server/services/courier";
 import { startOfDhakaDay } from "@/lib/dates";
+import { bulkOrderTransitionError, type BulkOrderTarget } from "@/lib/order-status";
 
 function parseJson(value: FormDataEntryValue | null): unknown {
   if (typeof value !== "string" || value.trim() === "") return null;
@@ -27,7 +28,10 @@ function parseJson(value: FormDataEntryValue | null): unknown {
   }
 }
 
-export async function createOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function createOrderAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   let createdOrderId: string;
   try {
     const { userId, storeId } = await requireActionActor("orders.create", { storeScoped: true });
@@ -88,14 +92,24 @@ export async function createBulkOrdersAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<
-  ActionState<{ created: { row: number; id: string; orderNumber: string }[]; failed: { row: number; message: string }[] }>
+  ActionState<{
+    created: { row: number; id: string; orderNumber: string }[];
+    failed: { row: number; message: string }[];
+  }>
 > {
-  let result: { created: { row: number; id: string; orderNumber: string }[]; failed: { row: number; message: string }[] };
+  let result: {
+    created: { row: number; id: string; orderNumber: string }[];
+    failed: { row: number; message: string }[];
+  };
   try {
     const { userId, storeId } = await requireActionActor("orders.create", { storeScoped: true });
     const parsed = bulkOrderSchema.safeParse(parseJson(formData.get("payload")));
     if (!parsed.success) {
-      return { ok: false, error: "Check the bulk rows — each row needs name, phone, address, channel and one product." };
+      return {
+        ok: false,
+        error:
+          "Check the bulk rows — each row needs name, phone, address, channel and one product.",
+      };
     }
 
     const created: { row: number; id: string; orderNumber: string }[] = [];
@@ -157,7 +171,10 @@ export async function confirmOrderAction(formData: FormData): Promise<void> {
   void storeId;
 }
 
-export async function cancelOrderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function cancelOrderAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     const { userId } = await requireActionActor("orders.cancel", { storeScoped: true });
     const orderId = String(formData.get("orderId") ?? "");
@@ -172,7 +189,97 @@ export async function cancelOrderAction(_prev: ActionState, formData: FormData):
   }
 }
 
-export async function addOrderNoteAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export type BulkStatusResult = {
+  succeeded: { id: string; orderNumber: string }[];
+  failed: { id: string; orderNumber: string; reason: string }[];
+};
+
+/** Bulk status changes intentionally support only workflow-safe transitions.
+ * Dispatch and delivery continue through their physical handover/outcome flows.
+ */
+export async function bulkChangeOrderStatusAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState<BulkStatusResult>> {
+  const target = String(formData.get("targetStatus") ?? "");
+  const orderIds = Array.from(new Set(formData.getAll("orderIds").map(String).filter(Boolean)));
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (target !== "CONFIRMED" && target !== "CANCELLED") {
+    return { ok: false, error: "Choose a supported workflow status." };
+  }
+  if (!orderIds.length || orderIds.length > 100)
+    return { ok: false, error: "Select between 1 and 100 orders on this page." };
+  if (target === "CANCELLED" && reason.length < 3)
+    return { ok: false, error: "Provide a cancellation reason." };
+
+  try {
+    const { userId, storeId } = await requireActionActor(
+      target === "CANCELLED" ? "orders.cancel" : "orders.status",
+      { storeScoped: true },
+    );
+    const succeeded: BulkStatusResult["succeeded"] = [];
+    const failed: BulkStatusResult["failed"] = [];
+    const selectedOrders = await db.order.findMany({
+      where: { id: { in: orderIds } },
+      select: { id: true, orderNumber: true, storeId: true, status: true, bookingStatus: true },
+    });
+    const byId = new Map(selectedOrders.map((order) => [order.id, order]));
+
+    // Each order uses the existing transactional workflow independently. A
+    // failure rolls back that order without losing successful peer changes.
+    for (const id of orderIds) {
+      const order = byId.get(id);
+      if (!order) {
+        failed.push({ id, orderNumber: id, reason: "Order not found." });
+        continue;
+      }
+      if (order.storeId !== storeId) {
+        failed.push({
+          id,
+          orderNumber: order.orderNumber,
+          reason: "Order belongs to another store.",
+        });
+        continue;
+      }
+      const blocked = bulkOrderTransitionError({
+        currentStatus: order.status,
+        targetStatus: target as BulkOrderTarget,
+        bookingStatus: order.bookingStatus,
+      });
+      if (blocked) {
+        failed.push({ id, orderNumber: order.orderNumber, reason: blocked });
+        continue;
+      }
+      try {
+        if (target === "CONFIRMED") await confirmOrder(id, userId);
+        else await cancelOrder({ orderId: id, actorId: userId, reason: reason.slice(0, 500) });
+        succeeded.push({ id, orderNumber: order.orderNumber });
+      } catch (error) {
+        failed.push({
+          id,
+          orderNumber: order.orderNumber,
+          reason: error instanceof Error ? error.message : "Status change failed.",
+        });
+      }
+    }
+
+    revalidatePath("/orders");
+    revalidatePath("/dashboard");
+    for (const item of succeeded) revalidatePath(`/orders/${item.id}`);
+    return {
+      ok: true,
+      data: { succeeded, failed },
+      message: `${succeeded.length} order(s) updated; ${failed.length} failed.`,
+    };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function addOrderNoteAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     const { userId } = await requireActionActor("orders.update");
     const orderId = String(formData.get("orderId") ?? "");
@@ -188,7 +295,10 @@ export async function addOrderNoteAction(_prev: ActionState, formData: FormData)
   }
 }
 
-export async function recordDeliveryAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function recordDeliveryAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     const { userId } = await requireActionActor("delivery.record", { storeScoped: true });
     const payload = parseJson(formData.get("payload"));
@@ -208,13 +318,20 @@ export async function recordDeliveryAction(_prev: ActionState, formData: FormDat
     });
     revalidatePath("/orders");
     revalidatePath(`/orders/${parsed.data.orderId}`);
-    return { ok: true, data: undefined, message: `Delivery recorded. Order is now ${result.status.replaceAll("_", " ").toLowerCase()}.` };
+    return {
+      ok: true,
+      data: undefined,
+      message: `Delivery recorded. Order is now ${result.status.replaceAll("_", " ").toLowerCase()}.`,
+    };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function sendToCourierAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function sendToCourierAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     const { userId, storeId } = await requireActionActor("courier.book", { storeScoped: true });
     const orderIds = formData
@@ -246,7 +363,10 @@ export async function sendToCourierAction(_prev: ActionState, formData: FormData
   }
 }
 
-export async function confirmDispatchAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function confirmDispatchAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     const { userId } = await requireActionActor("courier.dispatch", { storeScoped: true });
     const orderId = String(formData.get("orderId") ?? "");
@@ -254,13 +374,20 @@ export async function confirmDispatchAction(_prev: ActionState, formData: FormDa
     revalidatePath("/orders");
     revalidatePath(`/orders/${orderId}`);
     revalidatePath("/dashboard");
-    return { ok: true, data: undefined, message: "Dispatch confirmed. Stock moved to courier custody." };
+    return {
+      ok: true,
+      data: undefined,
+      message: "Dispatch confirmed. Stock moved to courier custody.",
+    };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function refreshTrackingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function refreshTrackingAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   try {
     await requireActionActor("orders.view");
     const bookingId = String(formData.get("bookingId") ?? "");

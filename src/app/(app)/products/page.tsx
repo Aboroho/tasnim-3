@@ -64,13 +64,19 @@ export default async function ProductsPage({
                 type: "select",
                 name: "status",
                 label: "Status",
-                options: Object.entries(PRODUCT_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+                options: Object.entries(PRODUCT_STATUS_LABELS).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
               },
               {
                 type: "select",
                 name: "category",
                 label: "Category",
-                options: options.categories.map((category) => ({ value: category.id, label: category.name })),
+                options: options.categories.map((category) => ({
+                  value: category.id,
+                  label: category.name,
+                })),
               },
             ]}
           />
@@ -194,20 +200,25 @@ function ProductRow({
               <Link href={`/products/${product.id}`} className="link block max-w-[16rem] truncate">
                 {product.name}
               </Link>
-              <p className="text-[11px] text-slate-500">{product.category?.name ?? "Uncategorised"}</p>
+              <p className="text-[11px] text-slate-500">
+                {product.category?.name ?? "Uncategorised"}
+              </p>
             </div>
           </div>
         </td>
         <td className="font-mono text-xs">{product.baseSku}</td>
         <td className="hidden text-xs sm:table-cell">{product.brand?.name ?? "—"}</td>
-        <td className="whitespace-nowrap text-right tabular-nums">{formatMoney(product.defaultPrice)}</td>
+        <td className="whitespace-nowrap text-right tabular-nums">
+          {formatMoney(product.defaultPrice)}
+        </td>
         <td className="text-center">
           <details className="group inline-block text-left">
             <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-100">
-              {product.variants.length} <ChevronDown className="h-3 w-3 transition group-open:rotate-180" />
+              {product.variants.length}{" "}
+              <ChevronDown className="h-3 w-3 transition group-open:rotate-180" />
             </summary>
             <div className="absolute z-20 mt-1 w-[min(22rem,80vw)] rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
-              <table className="w-full text-xs">
+              <table className="data-table w-full text-xs">
                 <thead>
                   <tr className="text-left text-[10px] uppercase text-slate-400">
                     <th className="py-1">SKU</th>
@@ -221,7 +232,9 @@ function ProductRow({
                     <tr key={variant.id} className="border-t border-slate-100">
                       <td className="py-1 font-mono">{variant.sku}</td>
                       <td className="text-slate-600">{variant.attributesText ?? "—"}</td>
-                      <td className="text-right tabular-nums">{formatMoney(variant.price ?? product.defaultPrice)}</td>
+                      <td className="text-right tabular-nums">
+                        {formatMoney(variant.price ?? product.defaultPrice)}
+                      </td>
                       <td className="text-right tabular-nums">
                         {(variant.balances[0]?.onHand ?? 0) - (variant.balances[0]?.reserved ?? 0)}
                       </td>
@@ -229,7 +242,10 @@ function ProductRow({
                   ))}
                 </tbody>
               </table>
-              <Link href={`/products/${product.id}`} className="mt-1 block text-[11px] text-brand-600 hover:underline">
+              <Link
+                href={`/products/${product.id}`}
+                className="mt-1 block text-[11px] text-brand-600 hover:underline"
+              >
                 Open product
               </Link>
             </div>
@@ -240,7 +256,15 @@ function ProductRow({
           <span className="ml-1 text-[11px] text-slate-400">({totalAvailable} avail.)</span>
         </td>
         <td>
-          <Badge tone={product.status === "ACTIVE" ? "success" : product.status === "ARCHIVED" ? "muted" : "neutral"}>
+          <Badge
+            tone={
+              product.status === "ACTIVE"
+                ? "success"
+                : product.status === "ARCHIVED"
+                  ? "muted"
+                  : "neutral"
+            }
+          >
             {PRODUCT_STATUS_LABELS[product.status] ?? product.status}
           </Badge>
         </td>
