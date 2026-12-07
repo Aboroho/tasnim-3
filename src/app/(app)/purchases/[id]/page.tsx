@@ -170,6 +170,7 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                 <p className="text-sm text-slate-600">You do not have permission to receive stock.</p>
               ) : (
                 <ReceivePurchaseForm
+                  purchaseId={purchase.id}
                   lines={purchase.items.map((item) => ({
                     id: item.id,
                     sku: item.variant.sku,

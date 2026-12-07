@@ -190,12 +190,13 @@ export type ReceiveLine = { purchaseItemId: string; quantity: number; discrepanc
  */
 export async function receivePurchase(input: {
   purchaseId: string;
+  storeId: string;
   actorId: string;
   lines: ReceiveLine[];
   note?: string;
 }) {
-  const purchase = await db.purchase.findUnique({
-    where: { id: input.purchaseId },
+  const purchase = await db.purchase.findFirst({
+    where: { id: input.purchaseId, storeId: input.storeId },
     select: {
       id: true,
       purchaseNumber: true,

@@ -90,8 +90,9 @@ export async function confirmPurchaseAction(_prev: ActionState, formData: FormDa
 
 export async function receivePurchaseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const { userId } = await requireActionActor("purchases.receive", { storeScoped: true });
-    const purchaseId = String(formData.get("purchaseId") ?? "");
+    const { userId, storeId } = await requireActionActor("purchases.receive", { storeScoped: true });
+    const purchaseId = String(formData.get("purchaseId") ?? "").trim();
+    if (!purchaseId) throw new ValidationError("Purchase is required.");
     const parsed = z
       .object({
         note: z.string().trim().max(500).optional().nullable(),
@@ -110,6 +111,7 @@ export async function receivePurchaseAction(_prev: ActionState, formData: FormDa
 
     const receipt = await receivePurchase({
       purchaseId,
+      storeId,
       actorId: userId,
       note: parsed.data.note ?? undefined,
       lines: parsed.data.lines
