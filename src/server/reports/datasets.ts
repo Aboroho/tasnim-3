@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/server/db";
+import { availableStock } from "@/lib/inventory";
 import { listOrders } from "@/server/services/orders";
 import { listReturns } from "@/server/services/returns";
 import {
@@ -155,8 +156,7 @@ export async function buildReport(
           "Avg cost",
         ],
         rows: rows.map((row) => {
-          const available =
-            row.onHand - row.reserved - row.courierCustody - row.transferInTransit - row.returnInProgress - row.damaged;
+          const available = availableStock(row);
           return [
             row.store.name,
             row.variant.sku,

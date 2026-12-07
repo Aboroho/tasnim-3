@@ -11,7 +11,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PERMISSIONS, ROLE_PRESETS } from "../src/lib/permissions";
 import { SETTING_DEFAULTS, SETTING_KEYS } from "../src/lib/settings";
-import { hashPassword } from "../src/server/auth/password";
+import { hashPassword } from "../src/server/auth/password-core";
 import { buildVariantSku } from "../src/lib/sku";
 
 const connectionString = process.env.DATABASE_URL;

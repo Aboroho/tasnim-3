@@ -16,7 +16,7 @@ export type ReceiveLine = {
   allocatedCost: string;
 };
 
-export function ReceivePurchaseForm({ lines }: { lines: ReceiveLine[] }) {
+export function ReceivePurchaseForm({ purchaseId, lines }: { purchaseId: string; lines: ReceiveLine[] }) {
   const [state, formAction, pending] = useActionState(receivePurchaseAction, null);
   const [values, setValues] = useState<Record<string, { quantity: string; note: string }>>(() =>
     Object.fromEntries(lines.map((line) => [line.id, { quantity: "", note: "" }])),
@@ -40,6 +40,7 @@ export function ReceivePurchaseForm({ lines }: { lines: ReceiveLine[] }) {
 
   return (
     <form action={formAction} className="space-y-3">
+      <input type="hidden" name="purchaseId" value={purchaseId} />
       <input type="hidden" name="payload" value={payload} />
 
       <div className="space-y-2">
