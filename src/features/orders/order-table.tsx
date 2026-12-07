@@ -74,7 +74,7 @@ export type OrderTableRow = {
   } | null;
 };
 
-const BOOKABLE = new Set(["CONFIRMED", "PENDING"]);
+const BOOKABLE = new Set(["CONFIRMED"]);
 
 export function OrderTable({
   rows,

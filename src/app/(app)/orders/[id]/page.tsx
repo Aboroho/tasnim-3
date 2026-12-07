@@ -75,7 +75,7 @@ export default async function OrderDetailPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canBook && ["PENDING", "CONFIRMED"].includes(order.status) && order.bookingStatus !== "BOOKED" ? (
+          {canBook && order.status === "CONFIRMED" && order.bookingStatus !== "BOOKED" ? (
             <ActionForm action={sendToCourierAction} submitLabel="Send to courier" submitSize="sm">
               <input type="hidden" name="orderIds" value={order.id} />
               <span className="sr-only">Send to courier</span>

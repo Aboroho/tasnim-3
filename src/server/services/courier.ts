@@ -111,8 +111,8 @@ async function bookSingleOrder(input: {
   if (order.bookingStatus === "BOOKED") {
     throw new ConflictError("This order is already booked with the courier.");
   }
-  if (order.status !== "CONFIRMED" && order.status !== "PENDING") {
-    throw new ConflictError("Only confirmed orders can be sent to the courier.");
+  if (order.status !== "CONFIRMED") {
+    throw new ConflictError("Only confirmed orders can be sent to the courier. Confirm the order first.");
   }
   if (!order.reservations.some((reservation) => reservation.status === "ACTIVE")) {
     throw new ConflictError("This order has no active stock reservation.");
