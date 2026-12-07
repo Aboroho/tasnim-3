@@ -66,7 +66,8 @@ export default async function ExchangesPage({
     product.variants.map((variant) => ({
       id: variant.id,
       sku: variant.sku,
-      label: `${product.name}${variant.attributesText ? ` · ${variant.attributesText}` : ""} — ${variant.sku}`,
+      label: variant.attributesText || "Standard variant",
+      productName: product.name,
       available: variant.available,
     })),
   );
@@ -76,7 +77,10 @@ export default async function ExchangesPage({
   return (
     <div className="space-y-3">
       <div>
-        <Link href="/orders" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+        <Link
+          href="/orders"
+          className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Orders
         </Link>
         <h1 className="text-lg font-semibold text-slate-900">Exchanges</h1>
@@ -91,11 +95,17 @@ export default async function ExchangesPage({
             <CardTitle className="flex items-center gap-1.5">
               <Repeat className="h-4 w-4 text-slate-400" /> Create an exchange
             </CardTitle>
-            <span className="text-xs text-slate-500">Step {selectedOrder ? "2 of 2" : "1 of 2"}</span>
+            <span className="text-xs text-slate-500">
+              Step {selectedOrder ? "2 of 2" : "1 of 2"}
+            </span>
           </CardHeader>
           <CardBody>
             {!selectedOrder ? (
-              <form method="get" action="/orders/exchanges" className="flex flex-wrap items-end gap-2">
+              <form
+                method="get"
+                action="/orders/exchanges"
+                className="flex flex-wrap items-end gap-2"
+              >
                 <label className="min-w-0 flex-1">
                   <span className="field-label">Delivered order</span>
                   <select name="order" className="input" required defaultValue="">
@@ -118,7 +128,8 @@ export default async function ExchangesPage({
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <p className="text-slate-700">
-                    <span className="font-mono">{selectedOrder.orderNumber}</span> · {selectedOrder.customerName}
+                    <span className="font-mono">{selectedOrder.orderNumber}</span> ·{" "}
+                    {selectedOrder.customerName}
                   </p>
                   <Link href="/orders/exchanges" className="text-xs text-slate-500 hover:underline">
                     Choose a different order
@@ -134,12 +145,15 @@ export default async function ExchangesPage({
                   <input type="hidden" name="originalOrderId" value={selectedOrder.id} />
                   <div className="space-y-2">
                     {selectedOrder.items.map((item) => (
-                      <div key={item.id} className="space-y-2 rounded-lg border border-slate-200 p-2.5">
+                      <div
+                        key={item.id}
+                        className="space-y-2 rounded-lg border border-slate-200 p-2.5"
+                      >
                         <div>
                           <p className="text-xs font-medium text-slate-800">{item.productName}</p>
                           <p className="text-[11px] text-slate-500">
-                            <span className="font-mono">{item.sku}</span> · ordered {item.quantity} · delivered{" "}
-                            {item.deliveredQty} · returned {item.returnedQty}
+                            <span className="font-mono">{item.sku}</span> · ordered {item.quantity}{" "}
+                            · delivered {item.deliveredQty} · returned {item.returnedQty}
                           </p>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-[6rem_1fr]">
@@ -156,7 +170,11 @@ export default async function ExchangesPage({
                           </label>
                           <label>
                             <span className="field-label">Replacement variant</span>
-                            <VariantSelect name={`variant_${item.id}`} options={variantOptions} placeholder="Choose replacement" />
+                            <VariantSelect
+                              name={`variant_${item.id}`}
+                              options={variantOptions}
+                              placeholder="Choose replacement"
+                            />
                           </label>
                         </div>
                       </div>
@@ -164,7 +182,11 @@ export default async function ExchangesPage({
                   </div>
                   <label>
                     <span className="field-label">Note</span>
-                    <input name="note" className="input input-sm" placeholder="Size exchange, colour change…" />
+                    <input
+                      name="note"
+                      className="input input-sm"
+                      placeholder="Size exchange, colour change…"
+                    />
                   </label>
                 </ActionForm>
               </div>
@@ -180,7 +202,10 @@ export default async function ExchangesPage({
         </CardHeader>
 
         {rows.length === 0 ? (
-          <EmptyState title="No exchanges yet" description="Exchanges created from delivered orders appear here." />
+          <EmptyState
+            title="No exchanges yet"
+            description="Exchanges created from delivered orders appear here."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table">
@@ -203,7 +228,10 @@ export default async function ExchangesPage({
                       <p className="text-[11px] text-slate-500">{formatDateTime(row.createdAt)}</p>
                     </td>
                     <td>
-                      <Link href={`/orders/${row.originalOrder.id}`} className="link font-mono text-[11px]">
+                      <Link
+                        href={`/orders/${row.originalOrder.id}`}
+                        className="link font-mono text-[11px]"
+                      >
                         {row.originalOrder.orderNumber}
                       </Link>
                       <p className="text-[11px] text-slate-500">{row.originalOrder.customerName}</p>
@@ -211,7 +239,10 @@ export default async function ExchangesPage({
                     <td className="hidden sm:table-cell">
                       {row.replacementOrder ? (
                         <>
-                          <Link href={`/orders/${row.replacementOrder.id}`} className="link font-mono text-[11px]">
+                          <Link
+                            href={`/orders/${row.replacementOrder.id}`}
+                            className="link font-mono text-[11px]"
+                          >
                             {row.replacementOrder.orderNumber}
                           </Link>
                           <p className="text-[11px] text-slate-500">
@@ -222,7 +253,9 @@ export default async function ExchangesPage({
                         <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="text-right tabular-nums">{row.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
+                    <td className="text-right tabular-nums">
+                      {row.items.reduce((sum, item) => sum + item.quantity, 0)}
+                    </td>
                     <td className="text-right tabular-nums">{formatMoney(row.priceDifference)}</td>
                     <td>
                       <Badge tone={row.status === "FULFILLED" ? "success" : "warning"}>
@@ -231,7 +264,12 @@ export default async function ExchangesPage({
                     </td>
                     <td>
                       {row.status === "PENDING" && can(context, "exchanges.create") ? (
-                        <ActionForm action={fulfilExchangeAction} submitLabel="Fulfil" submitSize="sm" hideSubmit={false}>
+                        <ActionForm
+                          action={fulfilExchangeAction}
+                          submitLabel="Fulfil"
+                          submitSize="sm"
+                          hideSubmit={false}
+                        >
                           <input type="hidden" name="exchangeId" value={row.id} />
                         </ActionForm>
                       ) : null}

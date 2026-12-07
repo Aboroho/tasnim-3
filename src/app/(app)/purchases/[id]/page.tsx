@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, PackageCheck } from "lucide-react";
 import { can, requireStoreContext } from "@/server/auth/context";
@@ -30,16 +31,33 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
 
   const canReceive = can(context, "purchases.receive");
   const canConfirm = can(context, "purchases.confirm");
-  const outstanding = purchase.items.reduce((sum, item) => sum + Math.max(0, item.orderedQty - item.receivedQty), 0);
+  const outstanding = purchase.items.reduce(
+    (sum, item) => sum + Math.max(0, item.orderedQty - item.receivedQty),
+    0,
+  );
+  const itemGroups = Array.from(
+    purchase.items.reduce((groups, item) => {
+      const name = item.variant.product.name;
+      const group = groups.get(name) ?? [];
+      group.push(item);
+      groups.set(name, group);
+      return groups;
+    }, new Map<string, typeof purchase.items>()),
+  );
 
   return (
     <div className="space-y-3">
       <div>
-        <Link href="/purchases" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+        <Link
+          href="/purchases"
+          className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Purchases
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-mono text-lg font-semibold text-slate-900">{purchase.purchaseNumber}</h1>
+          <h1 className="font-mono text-lg font-semibold text-slate-900">
+            {purchase.purchaseNumber}
+          </h1>
           <Badge
             tone={
               purchase.status === "RECEIVED"
@@ -81,26 +99,42 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                   </tr>
                 </thead>
                 <tbody>
-                  {purchase.items.map((item) => {
-                    const units = Math.max(1, item.orderedQty);
-                    const landedUnit = item.unitCost.plus(item.allocatedCost.div(units));
-                    return (
-                      <tr key={item.id}>
-                        <td>
-                          <p className="text-sm text-slate-800">{item.variant.product.name}</p>
-                          <p className="text-[11px] text-slate-500">
-                            <span className="font-mono">{item.variant.sku}</span>
-                            {item.variant.attributesText ? ` · ${item.variant.attributesText}` : ""}
-                          </p>
+                  {itemGroups.map(([productName, items]) => (
+                    <Fragment key={productName}>
+                      <tr className="bg-slate-50">
+                        <td colSpan={6} className="text-xs font-semibold text-slate-800">
+                          {productName}
                         </td>
-                        <td className="text-right tabular-nums">{item.orderedQty}</td>
-                        <td className="text-right tabular-nums">{item.receivedQty}</td>
-                        <td className="text-right tabular-nums">{formatMoney(item.unitCost)}</td>
-                        <td className="text-right tabular-nums text-slate-500">{formatMoney(item.allocatedCost)}</td>
-                        <td className="text-right tabular-nums font-medium">{formatMoney(landedUnit)}</td>
                       </tr>
-                    );
-                  })}
+                      {items.map((item) => {
+                        const units = Math.max(1, item.orderedQty);
+                        const landedUnit = item.unitCost.plus(item.allocatedCost.div(units));
+                        return (
+                          <tr key={item.id}>
+                            <td>
+                              <p className="pl-4 text-xs text-slate-600">
+                                <span className="font-mono">{item.variant.sku}</span>
+                                {item.variant.attributesText
+                                  ? ` · ${item.variant.attributesText}`
+                                  : ""}
+                              </p>
+                            </td>
+                            <td className="text-right tabular-nums">{item.orderedQty}</td>
+                            <td className="text-right tabular-nums">{item.receivedQty}</td>
+                            <td className="text-right tabular-nums">
+                              {formatMoney(item.unitCost)}
+                            </td>
+                            <td className="text-right tabular-nums text-slate-500">
+                              {formatMoney(item.allocatedCost)}
+                            </td>
+                            <td className="text-right tabular-nums font-medium">
+                              {formatMoney(landedUnit)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -141,9 +175,13 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                       <tr key={cost.id}>
                         <td className="text-sm text-slate-800">{cost.label}</td>
                         <td className="text-xs text-slate-600">{cost.type.toLowerCase()}</td>
-                        <td className="text-xs text-slate-600">{cost.allocationMethod.toLowerCase().replaceAll("_", " ")}</td>
+                        <td className="text-xs text-slate-600">
+                          {cost.allocationMethod.toLowerCase().replaceAll("_", " ")}
+                        </td>
                         <td className="text-right tabular-nums">{formatMoney(cost.amount)}</td>
-                        <td className="text-xs text-slate-600">{cost.includeInValuation ? "Yes" : "No"}</td>
+                        <td className="text-xs text-slate-600">
+                          {cost.includeInValuation ? "Yes" : "No"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -157,17 +195,25 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
               <CardTitle className="flex items-center gap-1.5">
                 <PackageCheck className="h-4 w-4 text-slate-400" /> Receive stock
               </CardTitle>
-              <span className="text-xs text-slate-500">Partial receiving updates WAC only for the units received</span>
+              <span className="text-xs text-slate-500">
+                Partial receiving updates WAC only for the units received
+              </span>
             </CardHeader>
             <CardBody>
               {purchase.status === "DRAFT" ? (
-                <p className="text-sm text-slate-600">Confirm the purchase before receiving stock.</p>
+                <p className="text-sm text-slate-600">
+                  Confirm the purchase before receiving stock.
+                </p>
               ) : purchase.status === "RECEIVED" ? (
-                <p className="text-sm text-emerald-700">All units received. This purchase is closed.</p>
+                <p className="text-sm text-emerald-700">
+                  All units received. This purchase is closed.
+                </p>
               ) : purchase.status === "CANCELLED" ? (
                 <p className="text-sm text-slate-600">This purchase was cancelled.</p>
               ) : !canReceive ? (
-                <p className="text-sm text-slate-600">You do not have permission to receive stock.</p>
+                <p className="text-sm text-slate-600">
+                  You do not have permission to receive stock.
+                </p>
               ) : (
                 <ReceivePurchaseForm
                   purchaseId={purchase.id}
@@ -194,8 +240,12 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
             </CardHeader>
             <CardBody className="space-y-1 text-sm text-slate-700">
               <p className="font-medium">{purchase.supplier.name}</p>
-              {purchase.supplier.phone ? <p className="text-xs text-slate-500">{purchase.supplier.phone}</p> : null}
-              {purchase.notes ? <p className="pt-1 text-xs text-slate-500">Note: {purchase.notes}</p> : null}
+              {purchase.supplier.phone ? (
+                <p className="text-xs text-slate-500">{purchase.supplier.phone}</p>
+              ) : null}
+              {purchase.notes ? (
+                <p className="pt-1 text-xs text-slate-500">Note: {purchase.notes}</p>
+              ) : null}
             </CardBody>
           </Card>
 
@@ -208,10 +258,12 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                 <span className="text-slate-400">Created</span> {formatDateTime(purchase.createdAt)}
               </p>
               <p>
-                <span className="text-slate-400">Confirmed</span> {formatDateTime(purchase.confirmedAt)}
+                <span className="text-slate-400">Confirmed</span>{" "}
+                {formatDateTime(purchase.confirmedAt)}
               </p>
               <p>
-                <span className="text-slate-400">Completed</span> {formatDateTime(purchase.receivedCompleteAt)}
+                <span className="text-slate-400">Completed</span>{" "}
+                {formatDateTime(purchase.receivedCompleteAt)}
               </p>
             </CardBody>
           </Card>
@@ -222,7 +274,11 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                 <CardTitle>Confirm purchase</CardTitle>
               </CardHeader>
               <CardBody>
-                <ActionForm action={confirmPurchaseAction} submitLabel="Confirm purchase" submitSize="sm">
+                <ActionForm
+                  action={confirmPurchaseAction}
+                  submitLabel="Confirm purchase"
+                  submitSize="sm"
+                >
                   <input type="hidden" name="purchaseId" value={purchase.id} />
                   <p className="text-[11px] text-slate-500">
                     Confirming locks the lines and cost allocation, and allows receiving.
@@ -247,7 +303,9 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                       <span className="font-mono">{receipt.receiptNumber}</span>
                       <span>{receipt.totalQty} unit(s)</span>
                     </p>
-                    <p className="text-[11px] text-slate-500">{formatDateTime(receipt.receivedAt)}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {formatDateTime(receipt.receivedAt)}
+                    </p>
                     <ul className="mt-1 space-y-0.5">
                       {receipt.items.map((item, index) => (
                         <li key={`${receipt.id}-${index}`} className="flex justify-between">
@@ -258,7 +316,9 @@ export default async function PurchaseDetailPage({ params }: { params: Promise<{
                         </li>
                       ))}
                     </ul>
-                    {receipt.note ? <p className="mt-1 text-[11px] text-slate-500">{receipt.note}</p> : null}
+                    {receipt.note ? (
+                      <p className="mt-1 text-[11px] text-slate-500">{receipt.note}</p>
+                    ) : null}
                   </div>
                 ))
               )}

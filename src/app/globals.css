@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans Bengali", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
@@ -25,30 +26,62 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Dense but readable business tables */
+/* Shared table contract: fixed vertical rhythm; utilities control numeric/text alignment. */
 .data-table {
-  @apply w-full border-collapse text-sm;
+  @apply w-full border-collapse text-[13px];
+  line-height: 1.35;
 }
 .data-table thead th {
-  @apply sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+  @apply sticky top-0 z-10 h-9 border-b border-slate-200 bg-slate-50 px-3 py-2 text-left align-middle text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+  white-space: nowrap;
 }
 .data-table tbody td {
-  @apply border-b border-slate-100 px-3 py-2 align-middle text-slate-700;
+  @apply h-11 border-b border-slate-100 px-3 py-2 align-middle text-slate-700;
 }
 .data-table tbody tr:hover {
   @apply bg-slate-50/70;
 }
+.data-table .numeric-cell {
+  @apply whitespace-nowrap text-right tabular-nums;
+}
+.data-table .action-cell {
+  @apply w-12 whitespace-nowrap text-center;
+}
+.table-scroll {
+  @apply max-w-full overflow-x-auto;
+  scrollbar-gutter: stable;
+}
 
 .field-label {
-  @apply mb-1 block text-xs font-medium text-slate-600;
+  @apply mb-1 block min-h-4 text-xs font-medium leading-4 text-slate-600;
 }
 
 .input {
-  @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50;
+  @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm leading-5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-500;
 }
-
 .input-sm {
-  @apply h-8 rounded-md px-2 text-xs;
+  @apply h-9 rounded-lg px-3 text-sm;
+}
+.input:where(textarea) {
+  @apply h-auto min-h-24 py-2 align-top;
+  resize: vertical;
+}
+.input:where(input[type="number"], input[inputmode="decimal"]) {
+  font-variant-numeric: tabular-nums;
+}
+.input:where(input[type="date"]) {
+  text-align: left;
+}
+.input:where(select) {
+  padding-right: 2rem;
+}
+.input:where(:user-invalid):not(:focus) {
+  @apply border-red-400;
+  box-shadow: 0 0 0 1px rgb(248 113 113 / 0.14);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  @apply accent-brand-600;
 }
 
 .card {

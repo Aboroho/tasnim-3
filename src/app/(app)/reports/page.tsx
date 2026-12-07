@@ -21,7 +21,11 @@ import { StatCard } from "@/components/ui/stat-card";
 import { firstParam } from "@/lib/pagination";
 import { endOfDhakaDay, formatDate, startOfDhakaDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { COURIER_STATUS_LABELS, INTERNAL_STATUS_LABELS, PURCHASE_STATUS_LABELS } from "@/lib/constants";
+import {
+  COURIER_STATUS_LABELS,
+  INTERNAL_STATUS_LABELS,
+  PURCHASE_STATUS_LABELS,
+} from "@/lib/constants";
 
 export const metadata = { title: "Reports" };
 
@@ -46,7 +50,8 @@ export default async function ReportsPage({
   const context = await requireStoreContext("reports.view");
   const params = await searchParams;
   const tab = (firstParam(params.report) ?? "sales") as TabKey;
-  const scope = firstParam(params.scope) === "business" && can(context, "reports.view") ? "business" : "store";
+  const scope =
+    firstParam(params.scope) === "business" && can(context, "reports.view") ? "business" : "store";
   const storeId = scope === "business" ? undefined : context.activeStore.id;
   const fromParam = firstParam(params.from);
   const toParam = firstParam(params.to);
@@ -72,8 +77,9 @@ export default async function ReportsPage({
         <div>
           <h1 className="text-lg font-semibold text-slate-900">Reports</h1>
           <p className="text-sm text-slate-500">
-            Operational reporting for {scope === "business" ? "both stores" : context.activeStore.name} ·{" "}
-            {formatDate(from)} – {formatDate(to)}
+            Operational reporting for{" "}
+            {scope === "business" ? "both stores" : context.activeStore.name} · {formatDate(from)} –{" "}
+            {formatDate(to)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -90,13 +96,26 @@ export default async function ReportsPage({
             <input type="hidden" name="scope" value={scope} />
             <label>
               <span className="field-label">From</span>
-              <input type="date" name="from" defaultValue={from.toISOString().slice(0, 10)} className="input input-sm" />
+              <input
+                type="date"
+                name="from"
+                defaultValue={from.toISOString().slice(0, 10)}
+                className="input input-sm"
+              />
             </label>
             <label>
               <span className="field-label">To</span>
-              <input type="date" name="to" defaultValue={to.toISOString().slice(0, 10)} className="input input-sm" />
+              <input
+                type="date"
+                name="to"
+                defaultValue={to.toISOString().slice(0, 10)}
+                className="input input-sm"
+              />
             </label>
-            <button type="submit" className="h-8 rounded-lg bg-slate-900 px-3 text-xs font-medium text-white">
+            <button
+              type="submit"
+              className="h-8 rounded-lg bg-slate-900 px-3 text-xs font-medium text-white"
+            >
               Apply
             </button>
           </form>
@@ -119,9 +138,15 @@ export default async function ReportsPage({
         ))}
       </div>
 
-      {tab === "sales" ? <SalesTab range={range} storeId={storeId} exportHref={exportHref} /> : null}
-      {tab === "orders" ? <OrdersTab range={range} storeId={storeId} exportHref={exportHref} /> : null}
-      {tab === "inventory" ? <InventoryTab storeId={storeId} exportHref={exportHref} scope={scope} /> : null}
+      {tab === "sales" ? (
+        <SalesTab range={range} storeId={storeId} exportHref={exportHref} />
+      ) : null}
+      {tab === "orders" ? (
+        <OrdersTab range={range} storeId={storeId} exportHref={exportHref} />
+      ) : null}
+      {tab === "inventory" ? (
+        <InventoryTab storeId={storeId} exportHref={exportHref} scope={scope} />
+      ) : null}
       {tab === "courier" ? <CourierTab storeId={storeId} exportHref={exportHref} /> : null}
       {tab === "settlements" ? <SettlementsTab range={range} exportHref={exportHref} /> : null}
       {tab === "purchases" ? <PurchasesTab range={range} exportHref={exportHref} /> : null}
@@ -187,7 +212,12 @@ async function SalesTab({
           </CardHeader>
           <Table
             headers={["Day", "Orders", "Gross", "Discounts"]}
-            rows={byDate.map((row) => [row.day, row.orders, formatMoney(row.gross), formatMoney(row.discounts)])}
+            rows={byDate.map((row) => [
+              row.day,
+              row.orders,
+              formatMoney(row.gross),
+              formatMoney(row.discounts),
+            ])}
             align={["left", "right", "right", "right"]}
           />
         </Card>
@@ -255,7 +285,11 @@ async function OrdersTab({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {statuses.slice(0, 4).map((row) => (
-          <StatCard key={row.status} label={INTERNAL_STATUS_LABELS[row.status] ?? row.status} value={row.count} />
+          <StatCard
+            key={row.status}
+            label={INTERNAL_STATUS_LABELS[row.status] ?? row.status}
+            value={row.count}
+          />
         ))}
       </div>
 
@@ -277,7 +311,8 @@ async function OrdersTab({
           align={["left", "left", "left", "left", "right", "right"]}
         />
         <p className="px-3 py-2 text-[11px] text-slate-500">
-          The screen shows the 20 newest; exports include every order in the selected range (up to 5,000 rows).
+          The screen shows the 20 newest; exports include every order in the selected range (up to
+          5,000 rows).
         </p>
       </Card>
     </div>
@@ -293,11 +328,68 @@ async function InventoryTab({
   exportHref: ExportFn;
   scope: string;
 }) {
-  const { rows, total } = await inventoryBalanceReport({ storeId, page: 1, pageSize: 20, lowOnly: false });
+  const { rows, total } = await inventoryBalanceReport({
+    storeId,
+    page: 1,
+    pageSize: 20,
+    lowOnly: false,
+  });
   const value = rows.reduce(
-    (sum, row) => sum + (row.onHand - row.courierCustody - row.transferInTransit - row.returnInProgress - row.damaged) * Number(row.variant.avgCost.toString()),
+    (sum, row) =>
+      sum +
+      (row.onHand -
+        row.courierCustody -
+        row.transferInTransit -
+        row.returnInProgress -
+        row.damaged) *
+        Number(row.variant.avgCost.toString()),
     0,
   );
+  const inventoryGroups = Array.from(
+    rows.reduce((groups, row) => {
+      const key = `${row.variant.product.name}::${row.store.name}`;
+      const group = groups.get(key) ?? [];
+      group.push(row);
+      groups.set(key, group);
+      return groups;
+    }, new Map<string, typeof rows>()),
+  );
+  const inventoryTableRows = inventoryGroups.flatMap(([key, variants]) => {
+    const totals = variants.reduce(
+      (sum, row) => ({
+        onHand: sum.onHand + row.onHand,
+        reserved: sum.reserved + row.reserved,
+        custody: sum.custody + row.courierCustody,
+        transit: sum.transit + row.transferInTransit,
+        damaged: sum.damaged + row.damaged,
+      }),
+      { onHand: 0, reserved: 0, custody: 0, transit: 0, damaged: 0 },
+    );
+    const [productName, storeName] = key.split("::");
+    return [
+      [
+        "",
+        `${productName}${storeId ? "" : ` · ${storeName}`}`,
+        totals.onHand,
+        totals.reserved,
+        totals.custody,
+        totals.transit,
+        totals.damaged,
+      ] as (string | number)[],
+      ...variants.map(
+        (row) =>
+          [
+            row.variant.sku,
+            `↳ ${row.variant.attributesText ?? "Standard variant"}`,
+            row.onHand,
+            row.reserved,
+            row.courierCustody,
+            row.transferInTransit,
+            row.damaged,
+          ] as (string | number)[],
+      ),
+    ];
+  });
 
   return (
     <div className="space-y-3">
@@ -315,19 +407,12 @@ async function InventoryTab({
         </CardHeader>
         <Table
           headers={["SKU", "Product", "On hand", "Reserved", "Custody", "Transit", "Damaged"]}
-          rows={rows.map((row) => [
-            row.variant.sku,
-            `${row.variant.product.name}${row.variant.attributesText ? ` · ${row.variant.attributesText}` : ""}`,
-            row.onHand,
-            row.reserved,
-            row.courierCustody,
-            row.transferInTransit,
-            row.damaged,
-          ])}
+          rows={inventoryTableRows}
           align={["left", "left", "right", "right", "right", "right", "right"]}
         />
         <p className="px-3 py-2 text-[11px] text-slate-500">
-          Available = on hand − reserved − courier custody − in transit − returns awaiting receipt − damaged.
+          Available = on hand − reserved − courier custody − in transit − returns awaiting receipt −
+          damaged.
         </p>
       </Card>
 
@@ -345,7 +430,10 @@ async function InventoryTab({
 }
 
 async function CourierTab({ storeId, exportHref }: { storeId?: string; exportHref: ExportFn }) {
-  const [outcomes, unsettled] = await Promise.all([courierOutcomes(), unsettledOrders(storeId, 25)]);
+  const [outcomes, unsettled] = await Promise.all([
+    courierOutcomes(),
+    unsettledOrders(storeId, 25),
+  ]);
 
   return (
     <div className="space-y-3">
@@ -381,7 +469,13 @@ async function CourierTab({ storeId, exportHref }: { storeId?: string; exportHre
   );
 }
 
-async function SettlementsTab({ range, exportHref }: { range: { from: Date; to: Date }; exportHref: ExportFn }) {
+async function SettlementsTab({
+  range,
+  exportHref,
+}: {
+  range: { from: Date; to: Date };
+  exportHref: ExportFn;
+}) {
   const report = await settlementReport(range);
   return (
     <div className="space-y-3">
@@ -413,7 +507,13 @@ async function SettlementsTab({ range, exportHref }: { range: { from: Date; to: 
   );
 }
 
-async function PurchasesTab({ range, exportHref }: { range: { from: Date; to: Date }; exportHref: ExportFn }) {
+async function PurchasesTab({
+  range,
+  exportHref,
+}: {
+  range: { from: Date; to: Date };
+  exportHref: ExportFn;
+}) {
   const report = await purchaseReport(range);
   return (
     <div className="space-y-3">
@@ -443,7 +543,13 @@ async function PurchasesTab({ range, exportHref }: { range: { from: Date; to: Da
   );
 }
 
-async function ReturnsTab({ range, exportHref }: { range: { from: Date; to: Date }; exportHref: ExportFn }) {
+async function ReturnsTab({
+  range,
+  exportHref,
+}: {
+  range: { from: Date; to: Date };
+  exportHref: ExportFn;
+}) {
   const summary = await returnsSummary(range);
   return (
     <div className="space-y-3">
@@ -459,8 +565,8 @@ async function ReturnsTab({ range, exportHref }: { range: { from: Date; to: Date
           <ExportLinks href={exportHref} report="returns" />
         </CardHeader>
         <p className="px-3 pb-3 text-xs text-slate-500">
-          The export lists every return with units, accepted and rejected quantities. Returns are inspected before
-          stock becomes sellable again.
+          The export lists every return with units, accepted and rejected quantities. Returns are
+          inspected before stock becomes sellable again.
         </p>
       </Card>
     </div>
@@ -473,7 +579,13 @@ async function CustomersTab({ exportHref }: { exportHref: ExportFn }) {
     db.customer.findMany({
       orderBy: { createdAt: "desc" },
       take: 10,
-      select: { id: true, name: true, primaryPhone: true, createdAt: true, _count: { select: { orders: true } } },
+      select: {
+        id: true,
+        name: true,
+        primaryPhone: true,
+        createdAt: true,
+        _count: { select: { orders: true } },
+      },
     }),
   ]);
 
@@ -491,7 +603,12 @@ async function CustomersTab({ exportHref }: { exportHref: ExportFn }) {
         </CardHeader>
         <Table
           headers={["Name", "Phone", "Orders", "Since"]}
-          rows={recent.map((row) => [row.name, row.primaryPhone, row._count.orders, formatDate(row.createdAt)])}
+          rows={recent.map((row) => [
+            row.name,
+            row.primaryPhone,
+            row._count.orders,
+            formatDate(row.createdAt),
+          ])}
           align={["left", "left", "right", "left"]}
         />
       </Card>
@@ -530,7 +647,9 @@ function Table({
                 <td
                   key={cellIndex}
                   className={
-                    align[cellIndex] === "right" ? "text-right tabular-nums" : "max-w-[16rem] truncate"
+                    align[cellIndex] === "right"
+                      ? "text-right tabular-nums"
+                      : "max-w-[16rem] truncate"
                   }
                 >
                   {cell}

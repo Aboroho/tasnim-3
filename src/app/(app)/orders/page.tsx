@@ -38,7 +38,11 @@ export default async function OrdersPage({
       pageSize,
       sort: "newest",
     }),
-    db.salesChannel.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.salesChannel.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
 
   const tableRows: OrderTableRow[] = rows.map((row) => {
@@ -132,12 +136,19 @@ export default async function OrdersPage({
         <div className="border-b border-slate-200 p-3">
           <ListFilters
             fields={[
-              { type: "search", name: "q", placeholder: "Order, customer, phone, SKU, consignment…" },
+              {
+                type: "search",
+                name: "q",
+                placeholder: "Order, customer, phone, SKU, consignment…",
+              },
               {
                 type: "select",
                 name: "status",
                 label: "Status",
-                options: Object.entries(INTERNAL_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+                options: Object.entries(INTERNAL_STATUS_LABELS).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
               },
               {
                 type: "select",
@@ -151,7 +162,10 @@ export default async function OrdersPage({
                 label: "Courier",
                 options: [
                   { value: "NOT_BOOKED", label: "Not booked" },
-                  ...Object.entries(COURIER_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+                  ...Object.entries(COURIER_STATUS_LABELS).map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
                 ],
               },
               {
@@ -200,6 +214,7 @@ export default async function OrdersPage({
             canBook={can(context, "courier.book")}
             canDispatch={can(context, "courier.dispatch")}
             canCancel={can(context, "orders.cancel")}
+            canChangeStatus={can(context, "orders.status")}
             canViewDelivery={can(context, "delivery.record")}
           />
         )}

@@ -35,7 +35,8 @@ export default async function AdjustmentsPage() {
       <div>
         <h1 className="text-lg font-semibold text-slate-900">Stock adjustment</h1>
         <p className="text-sm text-slate-500">
-          Adjustments are auditable. Use a negative quantity to reduce stock; damaged goods should be recorded through returns inspection.
+          Adjustments are auditable. Use a negative quantity to reduce stock; damaged goods should
+          be recorded through returns inspection.
         </p>
       </div>
 
@@ -46,7 +47,9 @@ export default async function AdjustmentsPage() {
           </CardHeader>
           <CardBody>
             {variants.length === 0 ? (
-              <p className="text-sm text-slate-500">No variants exist yet. Create a product first.</p>
+              <p className="text-sm text-slate-500">
+                No variants exist yet. Create a product first.
+              </p>
             ) : (
               <ActionForm action={adjustStockAction} submitLabel="Record adjustment">
                 <div>
@@ -56,6 +59,7 @@ export default async function AdjustmentsPage() {
                       id: variant.id,
                       sku: variant.sku,
                       label: variant.label,
+                      productName: variant.productName,
                       available: variant.available,
                     }))}
                     required
@@ -65,7 +69,15 @@ export default async function AdjustmentsPage() {
                   <label className="field-label" htmlFor="quantity">
                     Quantity (negative to reduce) *
                   </label>
-                  <input id="quantity" name="quantity" type="number" step={1} required className="input" placeholder="-2" />
+                  <input
+                    id="quantity"
+                    name="quantity"
+                    type="number"
+                    step={1}
+                    required
+                    className="input"
+                    placeholder="-2"
+                  />
                 </div>
                 <div>
                   <label className="field-label" htmlFor="reason">
@@ -114,7 +126,8 @@ export default async function AdjustmentsPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    {adjustment.reason} · {formatDateTime(adjustment.createdAt)} · on hand now {adjustment.balanceAfter}
+                    {adjustment.reason} · {formatDateTime(adjustment.createdAt)} · on hand now{" "}
+                    {adjustment.balanceAfter}
                   </p>
                 </li>
               ))}

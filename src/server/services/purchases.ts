@@ -39,7 +39,8 @@ import { computeCostAllocations } from "@/lib/allocation";
 export { computeCostAllocations };
 
 export async function createPurchase(input: CreatePurchaseInput) {
-  if (input.items.length === 0) throw new ConflictError("Add at least one product to the purchase.");
+  if (input.items.length === 0)
+    throw new ConflictError("Add at least one product to the purchase.");
   if (new Set(input.items.map((item) => item.variantId)).size !== input.items.length) {
     throw new ConflictError("The same variant appears more than once in this purchase.");
   }
@@ -48,7 +49,10 @@ export async function createPurchase(input: CreatePurchaseInput) {
     if (D(item.unitCost).isNegative()) throw new ConflictError("Unit cost cannot be negative.");
   }
 
-  const supplier = await db.supplier.findUnique({ where: { id: input.supplierId }, select: { id: true } });
+  const supplier = await db.supplier.findUnique({
+    where: { id: input.supplierId },
+    select: { id: true },
+  });
   if (!supplier) throw new NotFoundError("Supplier");
 
   const variants = await db.productVariant.findMany({
@@ -114,8 +118,8 @@ export async function createPurchase(input: CreatePurchaseInput) {
         amount: purchaseCost.amount,
         type: purchaseCost.type,
         allocationMethod: purchaseCost.allocationMethod,
-        manualAllocations:
-          input.additionalCosts.find((entry) => entry.label === purchaseCost.label)?.manualAllocations,
+        manualAllocations: input.additionalCosts.find((entry) => entry.label === purchaseCost.label)
+          ?.manualAllocations,
       })),
     });
 
@@ -165,7 +169,8 @@ export async function confirmPurchase(purchaseId: string, actorId: string) {
     select: { id: true, status: true, storeId: true },
   });
   if (!purchase) throw new NotFoundError("Purchase");
-  if (purchase.status !== "DRAFT") throw new ConflictError("Only draft purchases can be confirmed.");
+  if (purchase.status !== "DRAFT")
+    throw new ConflictError("Only draft purchases can be confirmed.");
 
   return db.$transaction(async (tx) => {
     await tx.purchase.update({
@@ -472,7 +477,10 @@ export async function createSupplier(input: {
   notes?: string | null;
   actorId: string;
 }) {
-  const existing = await db.supplier.findUnique({ where: { name: input.name.trim() }, select: { id: true } });
+  const existing = await db.supplier.findUnique({
+    where: { name: input.name.trim() },
+    select: { id: true },
+  });
   if (existing) throw new ConflictError("A supplier with that name already exists.");
   return db.$transaction(async (tx) => {
     const supplier = await tx.supplier.create({
@@ -530,7 +538,8 @@ export async function purchaseVariantOptions(storeId: string) {
   return variants.map((variant) => ({
     id: variant.id,
     sku: variant.sku,
-    label: `${variant.product.name}${variant.attributesText ? ` — ${variant.attributesText}` : ""}`,
+    productName: variant.product.name,
+    label: variant.attributesText || "Standard variant",
     price: variant.price,
     avgCost: variant.avgCost,
     available: (variant.balances[0]?.onHand ?? 0) - (variant.balances[0]?.reserved ?? 0),

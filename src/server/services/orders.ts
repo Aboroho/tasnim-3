@@ -7,6 +7,7 @@ import { ConflictError, ForbiddenError, NotFoundError, StockError } from "@/serv
 import { add, D, money, mul, sub, sum } from "@/lib/money";
 import { normalizeBdPhone } from "@/lib/phone";
 import { attributesText } from "@/lib/sku";
+import { bulkOrderTransitionError } from "@/lib/order-status";
 import {
   dispatchReservedStock,
   markReturnInProgress,
@@ -22,7 +23,9 @@ export async function nextSequence(tx: DbClient, key: string): Promise<number> {
     VALUES (${key}, LAST_INSERT_ID(1))
     ON DUPLICATE KEY UPDATE \`value\` = LAST_INSERT_ID(\`value\` + 1)
   `;
-  const rows = await tx.$queryRaw<Array<{ value: bigint | number }>>`SELECT LAST_INSERT_ID() AS value`;
+  const rows = await tx.$queryRaw<
+    Array<{ value: bigint | number }>
+  >`SELECT LAST_INSERT_ID() AS value`;
   return Number(rows[0]?.value ?? 1);
 }
 
@@ -118,7 +121,9 @@ export async function createOrder(input: CreateOrderInput) {
     const variant = variantById.get(item.variantId);
     if (!variant) throw new NotFoundError("Product variant");
     if (!variant.isActive || variant.product.status !== "ACTIVE") {
-      throw new ConflictError(`${variant.product.name} (${variant.sku}) is not available for new orders.`);
+      throw new ConflictError(
+        `${variant.product.name} (${variant.sku}) is not available for new orders.`,
+      );
     }
     if (item.quantity <= 0) throw new ConflictError("Quantities must be at least 1.");
   }
@@ -155,10 +160,16 @@ export async function createOrder(input: CreateOrderInput) {
   return db.$transaction(async (tx) => {
     let customerId = input.customerId ?? null;
     if (customerId) {
-      const customer = await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } });
+      const customer = await tx.customer.findUnique({
+        where: { id: customerId },
+        select: { id: true },
+      });
       if (!customer) throw new NotFoundError("Customer");
     } else {
-      const existing = await tx.customer.findUnique({ where: { primaryPhone: phone }, select: { id: true } });
+      const existing = await tx.customer.findUnique({
+        where: { primaryPhone: phone },
+        select: { id: true },
+      });
       customerId =
         existing?.id ??
         (
@@ -277,14 +288,32 @@ export async function createOrder(input: CreateOrderInput) {
 }
 
 export async function confirmOrder(orderId: string, actorId: string) {
-  const order = await db.order.findUnique({ where: { id: orderId }, select: { status: true, storeId: true } });
-  if (!order) throw new NotFoundError("Order");
-  if (order.status !== "PENDING") throw new ConflictError("Only pending orders can be confirmed.");
-
   return db.$transaction(async (tx) => {
-    await tx.order.update({ where: { id: orderId }, data: { status: "CONFIRMED", updatedById: actorId } });
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      select: { status: true, storeId: true },
+    });
+    if (!order) throw new NotFoundError("Order");
+    const transitionError = bulkOrderTransitionError({
+      currentStatus: order.status,
+      targetStatus: "CONFIRMED",
+    });
+    if (transitionError) throw new ConflictError(transitionError);
+
+    const updated = await tx.order.updateMany({
+      where: { id: orderId, status: "PENDING" },
+      data: { status: "CONFIRMED", updatedById: actorId },
+    });
+    if (updated.count !== 1)
+      throw new ConflictError("Order status changed before it could be confirmed.");
     await tx.orderStatusHistory.create({
-      data: { orderId, fromStatus: "PENDING", toStatus: "CONFIRMED", note: "Order confirmed", changedById: actorId },
+      data: {
+        orderId,
+        fromStatus: "PENDING",
+        toStatus: "CONFIRMED",
+        note: "Order confirmed",
+        changedById: actorId,
+      },
     });
     await writeAudit(tx, {
       actorId,
@@ -292,28 +321,33 @@ export async function confirmOrder(orderId: string, actorId: string) {
       entityType: "Order",
       entityId: orderId,
       storeId: order.storeId,
+      before: { status: "PENDING" },
+      after: { status: "CONFIRMED" },
     });
   });
 }
 
 export async function cancelOrder(input: { orderId: string; actorId: string; reason: string }) {
-  const order = await db.order.findUnique({
-    where: { id: input.orderId },
-    select: { id: true, status: true, storeId: true, orderNumber: true, bookingStatus: true },
-  });
-  if (!order) throw new NotFoundError("Order");
-  if (order.status === "CANCELLED") throw new ConflictError("This order is already cancelled.");
-  if (["DISPATCHED", "PARTIALLY_DELIVERED", "DELIVERED", "RETURN_IN_PROGRESS", "PARTIALLY_RETURNED", "RETURNED"].includes(order.status)) {
-    throw new ConflictError("A dispatched or delivered order cannot be cancelled. Use the returns workflow instead.");
-  }
-  if (order.bookingStatus === "BOOKED" && order.status === "READY_TO_DISPATCH") {
-    throw new ConflictError("This parcel is already booked with the courier. Cancel the booking with the provider first.");
-  }
-
   return db.$transaction(async (tx) => {
-    await releaseOrderReservations(tx, { orderId: input.orderId, createdById: input.actorId, note: "Reservation released on cancellation" });
-    await tx.order.update({
+    const order = await tx.order.findUnique({
       where: { id: input.orderId },
+      select: { id: true, status: true, storeId: true, bookingStatus: true },
+    });
+    if (!order) throw new NotFoundError("Order");
+    const transitionError = bulkOrderTransitionError({
+      currentStatus: order.status,
+      targetStatus: "CANCELLED",
+      bookingStatus: order.bookingStatus,
+    });
+    if (transitionError) throw new ConflictError(transitionError);
+
+    await releaseOrderReservations(tx, {
+      orderId: input.orderId,
+      createdById: input.actorId,
+      note: "Reservation released on cancellation",
+    });
+    const updated = await tx.order.updateMany({
+      where: { id: input.orderId, status: order.status, bookingStatus: order.bookingStatus },
       data: {
         status: "CANCELLED",
         cancelReason: input.reason,
@@ -322,6 +356,8 @@ export async function cancelOrder(input: { orderId: string; actorId: string; rea
         updatedById: input.actorId,
       },
     });
+    if (updated.count !== 1)
+      throw new ConflictError("Order changed before cancellation could be completed.");
     await tx.orderStatusHistory.create({
       data: {
         orderId: input.orderId,
@@ -366,14 +402,18 @@ export async function confirmDispatch(input: { orderId: string; actorId: string 
   if (!order) throw new NotFoundError("Order");
   if (order.status === "DISPATCHED") throw new ConflictError("This order is already dispatched.");
   if (order.status !== "READY_TO_DISPATCH") {
-    throw new ConflictError("Confirm dispatch is only possible for orders that are ready to dispatch.");
+    throw new ConflictError(
+      "Confirm dispatch is only possible for orders that are ready to dispatch.",
+    );
   }
   if (!order.bookedAt || !order.courierConsignmentId) {
     throw new ConflictError("This order has no successful courier booking.");
   }
 
   const activeReservations = new Map(
-    order.reservations.filter((reservation) => reservation.status === "ACTIVE").map((reservation) => [reservation.orderItemId, reservation]),
+    order.reservations
+      .filter((reservation) => reservation.status === "ACTIVE")
+      .map((reservation) => [reservation.orderItemId, reservation]),
   );
   for (const item of order.items) {
     const reservation = activeReservations.get(item.id);
@@ -438,13 +478,15 @@ export type DeliveryOutcomeLine = {
   returnInProgress: number;
 };
 
-function deriveStatus(items: {
-  quantity: number;
-  dispatchedQty: number;
-  deliveredQty: number;
-  returnedQty: number;
-  returnInProgressQty: number;
-}[]): InternalOrderStatus {
+function deriveStatus(
+  items: {
+    quantity: number;
+    dispatchedQty: number;
+    deliveredQty: number;
+    returnedQty: number;
+    returnInProgressQty: number;
+  }[],
+): InternalOrderStatus {
   const dispatched = items.reduce((total, item) => total + item.dispatchedQty, 0);
   const delivered = items.reduce((total, item) => total + item.deliveredQty, 0);
   const returned = items.reduce((total, item) => total + item.returnedQty, 0);
@@ -492,7 +534,16 @@ export async function recordDeliveryOutcomes(input: {
     },
   });
   if (!order) throw new NotFoundError("Order");
-  if (!["DISPATCHED", "PARTIALLY_DELIVERED", "DELIVERED", "RETURN_IN_PROGRESS", "PARTIALLY_RETURNED", "RETURNED"].includes(order.status)) {
+  if (
+    ![
+      "DISPATCHED",
+      "PARTIALLY_DELIVERED",
+      "DELIVERED",
+      "RETURN_IN_PROGRESS",
+      "PARTIALLY_RETURNED",
+      "RETURNED",
+    ].includes(order.status)
+  ) {
     throw new ConflictError("Delivery outcomes can only be recorded for dispatched orders.");
   }
 
@@ -504,7 +555,8 @@ export async function recordDeliveryOutcomes(input: {
     }))
     .filter((line) => line.delivered + line.returned + line.returnInProgress > 0);
 
-  if (updates.length === 0) throw new ConflictError("Enter at least one delivered, returned or returning quantity.");
+  if (updates.length === 0)
+    throw new ConflictError("Enter at least one delivered, returned or returning quantity.");
 
   for (const line of updates) {
     const item = line.item;
@@ -533,10 +585,14 @@ export async function recordDeliveryOutcomes(input: {
 
     for (const line of updates) {
       const item = line.item!;
-      const increments: { type: "DELIVERED" | "RETURNED" | "RETURN_IN_PROGRESS"; quantity: number }[] = [];
+      const increments: {
+        type: "DELIVERED" | "RETURNED" | "RETURN_IN_PROGRESS";
+        quantity: number;
+      }[] = [];
       if (line.delivered > 0) increments.push({ type: "DELIVERED", quantity: line.delivered });
       if (line.returned > 0) increments.push({ type: "RETURNED", quantity: line.returned });
-      if (line.returnInProgress > 0) increments.push({ type: "RETURN_IN_PROGRESS", quantity: line.returnInProgress });
+      if (line.returnInProgress > 0)
+        increments.push({ type: "RETURN_IN_PROGRESS", quantity: line.returnInProgress });
 
       for (const increment of increments) {
         await tx.orderItemDeliveryOutcome.create({
@@ -839,9 +895,19 @@ export async function getOrderDetail(orderId: string) {
       },
       statusHistory: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true, changedById: true },
+        select: {
+          id: true,
+          fromStatus: true,
+          toStatus: true,
+          note: true,
+          createdAt: true,
+          changedById: true,
+        },
       },
-      notesHistory: { orderBy: { createdAt: "desc" }, select: { id: true, note: true, createdAt: true } },
+      notesHistory: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, note: true, createdAt: true },
+      },
       bookings: {
         orderBy: { bookedAt: "desc" },
         select: {
@@ -916,7 +982,10 @@ export async function getOrderDetail(orderId: string) {
 }
 
 export async function assertOrderInStore(orderId: string, storeId: string) {
-  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, storeId: true, status: true } });
+  const order = await db.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, storeId: true, status: true },
+  });
   if (!order) throw new NotFoundError("Order");
   if (order.storeId !== storeId) throw new ForbiddenError("That order belongs to another store.");
   return order;
