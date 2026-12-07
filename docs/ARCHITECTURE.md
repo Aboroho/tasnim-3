@@ -47,8 +47,11 @@ The Admin role always holds every permission and cannot be edited. Other roles a
 `transferInTransit`, `returnInProgress`, `damaged`.
 
 ```
-available = onHand − reserved − courierCustody − transferInTransit − returnInProgress − damaged
+available = onHand − reserved
 ```
+
+On-hand represents sellable stock still at the store. Courier custody, in-transit, return-in-progress and damaged
+are separate buckets; subtracting them again would double-count units already removed from on-hand.
 
 Lifecycle of a unit:
 
@@ -56,11 +59,11 @@ Lifecycle of a unit:
 | --- | --- | --- | --- | --- | --- |
 | Order created / confirmed | — | +qty | — | — | — |
 | Order cancelled | — | −qty | — | — | — |
-| Confirm dispatch | — | −qty | +qty | — | — |
+| Confirm dispatch | −qty | −qty | +qty | — | — |
 | Delivery recorded (delivered) | — | — | −qty | — | — |
 | Delivery recorded (return coming) | — | — | −qty | — | +qty |
-| Physical return received | — | — | — | — | −qty (→ damaged or pending inspection) |
-| Inspection accepted | +qty (sellable) | — | — | — | — |
+| Physical return received | — | — | — | — | — (awaits inspection) |
+| Inspection accepted/rejected | +accepted | — | — | — | −qty (rejected → damaged) |
 | Transfer dispatched | −qty | — | — | +qty (source) | — |
 | Transfer received | +qty (destination) | — | — | −qty | — |
 | Adjustment | ±qty | — | — | — | — |

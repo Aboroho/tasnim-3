@@ -59,7 +59,7 @@ walkthrough, never for production.
   purchases and transfers belong to a store. The active store comes from the session cookie only — never from form
   data or URLs. Every page, server action and route handler re-checks permission and store on the server.
 - **Stock is never oversold.** Creating an order reserves units (`reserved`), availability is
-  `onHand − reserved − courierCustody − transferInTransit − returnInProgress − damaged`, and negative availability is
+  `onHand − reserved` (other buckets are already outside on-hand), and negative availability is
   rejected inside the transaction. Cancelling releases the reservation. Reservations never expire automatically.
 - **Stock moves only on physical events.** Courier booking moves nothing. `Confirm dispatch` moves units from
   `reserved` to `courierCustody`. Returns land in `returnInProgress` and only become sellable after inspection.
